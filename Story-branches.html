@@ -618,6 +618,10 @@ function paras(h){const r=document.createElement("div");r.innerHTML=h;const out=
     if(c.nodeType==3){if(c.data)cur.push({t:c.data,...f})}
     else if(c.nodeType==1){const g=c.tagName;if(g=="BR"){fl();continue}
       const o={...f};if(g=="B"||g=="STRONG")o.b=1;if(g=="I"||g=="EM")o.i=1;if(g=="U")o.u=1;
+      {const st=c.style||{},fw=st.fontWeight,td=st.textDecoration||st.textDecorationLine||"";
+       if(fw==="bold"||fw==="bolder"||+fw>=600)o.b=1;else if(fw==="normal"||(fw!==""&&+fw<600))delete o.b;
+       if(st.fontStyle==="italic"||st.fontStyle==="oblique")o.i=1;else if(st.fontStyle==="normal")delete o.i;
+       if(/underline/.test(td))o.u=1;}
       const blk=/^(DIV|P|H[1-6])$/.test(g),ob=bp;
       if(blk){if(cur.length)fl();const ta=c.style.textAlign;bp={h:/^H/.test(g)?1:ob.h,al:["left","center","right"].includes(ta)?ta:ob.al}}
       w(c,o);if(blk){if(cur.length)fl();bp=ob}}}})(r,{});
@@ -697,14 +701,17 @@ function openExport(){V=versions().map(v=>({...v,selected:false}));$("vers").inn
 async function put(name,data){try{if(!selectedVersions().length)return;if(DL){await DL.save({filename:name,data})}else{const blob=data instanceof Blob?data:new Blob([data],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}$("status").textContent="Saved "+name}
   catch(e){$("status").textContent=e&&e.code==="declined"?"Save cancelled.":"Couldn't save the file ("+((e&&e.code)||"error")+")."}}
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-function R(t,o){return"<w:r><w:rPr>"+(o.b?"<w:b/>":"")+(o.i?"<w:i/>":"")+(o.c?'<w:color w:val="'+o.c+'"/>':"")+(o.sz?'<w:sz w:val="'+o.sz+'"/>':"")+(o.u?'<w:u w:val="single"/>':"")+'</w:rPr><w:t xml:space="preserve">'+esc(t)+"</w:t></w:r>"}
+const FONT='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>';
+function R(t,o){return"<w:r><w:rPr>"+FONT+(o.b?"<w:b/>":"")+(o.i?"<w:i/>":"")+(o.c?'<w:color w:val="'+o.c+'"/>':"")+'<w:sz w:val="'+(o.sz||24)+'"/>'+(o.u?'<w:u w:val="single"/>':"")+'</w:rPr><w:t xml:space="preserve">'+esc(t)+"</w:t></w:r>"}
 function P(t,o){return"<w:p>"+(o.pb?"<w:pPr><w:pageBreakBefore/></w:pPr>":"")+R(t,o)+"</w:p>"}
 async function saveDocx(){
   if(!selectedVersions().length)return; const body=selectedVersions().map((v,i)=>P("Version "+v.n,{b:1,c:v.color.slice(1),sz:36,pb:i})+P(v.words+" words",{i:1,c:"666666"})+
     v.parts.map((h,k)=>(k?"<w:p/>":"")+xp(h).map(q=>"<w:p>"+(q.al?'<w:pPr><w:jc w:val="'+q.al+'"/></w:pPr>':"")+q.map(r=>R(r.t,q.h?{...r,b:1,sz:32}:r)).join("")+"</w:p>").join("")).join("")).join("");
   if(typeof JSZip==="undefined"){$("status").textContent="Word export library unavailable. Reconnect and reload, or use text export / Backup project.";return}const z=new JSZip(),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  z.file("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
   z.file("_rels/.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file("word/_rels/document.xml.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file("word/styles.xml",H+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>');
   z.file("word/document.xml",H+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+"<w:sectPr/></w:body></w:document>");
   put("story_versions.docx",await z.generateAsync({type:"blob"}))}
 $("openBtn").onclick=()=>{const x=Math.max(0,...Object.values(S.nodes).map(n=>n.x))+GX+20;mk(null,x,40);save();render();$("wrap").scrollTo(Math.max(0,x-20),0)};
