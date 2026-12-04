@@ -2901,6 +2901,36 @@ body.kwp-viewer-open {
     .hero-title { font-size: clamp(2.2rem, 8.8vw, 3.4rem); }
   }
 </style>
+<style id="loadFixes">
+  /* Hold the hero copy back until the artwork is decoded so image and text arrive together */
+  #hero::before { transition: opacity .6s ease; }
+  #hero .hero-left { transition: opacity .6s ease; }
+  html.hero-wait #hero::before,
+  html.hero-wait #hero .hero-left { opacity: 0; }
+  /* Land anchors below the fixed nav and let JS own the scrolling */
+  section[id] { scroll-margin-top: 0; }
+</style>
+<script>
+(function () {
+  if (!window.Promise) return;
+  var root = document.documentElement;
+  root.classList.add('hero-wait');
+  var done = false;
+  function reveal() {
+    if (done) return;
+    done = true;
+    requestAnimationFrame(function () { root.classList.remove('hero-wait'); });
+  }
+  var mobile = window.matchMedia('(max-width: 900px)').matches;
+  var img = new Image();
+  img.decoding = 'async';
+  img.src = mobile ? 'images/point.jpg' : 'images/look%20here%20.jpg';
+  var imgReady = img.decode ? img.decode().catch(function () {}) : new Promise(function (r) { img.onload = img.onerror = r; });
+  var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () {}) : Promise.resolve();
+  Promise.all([imgReady, fontsReady]).then(reveal);
+  setTimeout(reveal, 3000); // never leave the page blank
+})();
+</script>
 </head>
 <body class="dark">
 
@@ -2996,7 +3026,7 @@ body.kwp-viewer-open {
       </div>
       <div class="divider"></div>
       <p class="series-desc">A love story of <em style="color:var(--gold);font-style:italic">Ayo</em>, a wood carver, and <em style="color:var(--gold);font-style:italic">Morenike</em>, his lover — told through paint, wood, and care.</p>
-      <p class="series-desc">Six main paintings advance the storyline. Each painting arrives with a set of digital sculptures present within its setting — each digital sculpture carrying its own story, meaning, hidden clues, and foreshadowing of the chapter to come.</p>
+      <p class="series-desc">Seven main paintings advance the storyline. Each painting arrives with a set of digital sculptures present within its setting — each digital sculpture carrying its own story, meaning, hidden clues, and foreshadowing of the chapter to come.</p>
       <p class="series-desc"><a href="#aorHeader" style="color:var(--gold);text-decoration:underline;font-style:italic;">View full release schedule</a> for the painting and auction drop dates. To view the series properly, please click on the button below.</p>
       <div class="series-explore-row" style="margin-bottom:1.2rem;">
         <a href="/apoti-olowe" class="series-explore-link series-explore-primary" aria-label="Explore the full Àpótí Ọlọ́wẹ̀ series page">
@@ -3117,7 +3147,7 @@ body.kwp-viewer-open {
           <span id="aorToggleLabel">View Timeline</span>
         </div>
       </div>
-      <p class="aor-heading" style="margin-bottom:0;">Six chapters · May through November 2026</p>
+      <p class="aor-heading" style="margin-bottom:0;">Seven chapters · May through December 2026</p>
       <p class="aor-sub" style="margin-top:0.45rem;margin-bottom:0;font-style:italic;">Dates are subject to change. I will always announce if any date changes.</p>
     </div>
 
@@ -3197,20 +3227,32 @@ body.kwp-viewer-open {
         </div>
       </div>
 
-      <div class="aor-row fin" data-start="2026-11-09">
-        <div class="aor-date"><div class="aor-date-m">November<br>2026</div><div class="aor-date-d">Nov 9th</div></div>
-        <div class="aor-dot fin"></div>
+      <div class="aor-row ch" data-start="2026-12-14">
+        <div class="aor-date"><div class="aor-date-m">December<br>2026</div><div class="aor-date-d">Dec 14th</div></div>
+        <div class="aor-dot ch"></div>
         <div class="aor-card">
-          <span class="aor-badge fin">Chapter 6 &mdash; Final Drop</span>
-          <div class="aor-title">Aftermath</div>
+          <span class="aor-badge ch">Chapter 6</span>
+          <div class="aor-title">Ìdájọ́ &mdash; Judgment</div>
           <div class="aor-logline">Narrative resolution, emotional closure, and key elements and characters.</div>
           <div class="aor-note">The secret is revealed.</div>
-          <div class="aor-tags"><span class="aor-tag">Digital painting 1/1</span><span class="aor-tag">Sculpture set 6</span><span class="aor-tag">Auction of key elements and characters</span></div>
+          <div class="aor-tags"><span class="aor-tag">Digital painting 1/1</span><span class="aor-tag">Sculpture set 6</span></div>
         </div>
       </div>
 
-      <div class="aor-row post" data-start="2026-12-01">
-        <div class="aor-date"><div class="aor-date-m">After November<br>2026</div><div class="aor-date-d">Post-series</div></div>
+      <div class="aor-row fin" data-start="2026-12-14">
+        <div class="aor-date"><div class="aor-date-m">December<br>2026</div><div class="aor-date-d">Dec 14th</div></div>
+        <div class="aor-dot fin"></div>
+        <div class="aor-card">
+          <span class="aor-badge fin">Chapter 7 &mdash; Final Drop</span>
+          <div class="aor-title">Ìgbéyàwó &mdash; Marriage</div>
+          <div class="aor-logline">The final chapter.</div>
+          <div class="aor-note">Released together with Chapter 6.</div>
+          <div class="aor-tags"><span class="aor-tag">Digital painting 1/1</span><span class="aor-tag">Sculpture set 7</span><span class="aor-tag">Auction of key elements and characters</span></div>
+        </div>
+      </div>
+
+      <div class="aor-row post" data-start="2026-12-15">
+        <div class="aor-date"><div class="aor-date-m">After December<br>2026</div><div class="aor-date-d">Post-series</div></div>
         <div class="aor-dot post"></div>
         <div class="aor-card">
           <span class="aor-badge post">Post-Series</span>
@@ -3240,7 +3282,8 @@ body.kwp-viewer-open {
       today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
       var rows = document.querySelectorAll('.aor-timeline .aor-row');
-      var currentRow = null;
+      var currentRows = [];
+      var latestStart = null;
 
       rows.forEach(function(row) {
         var raw = row.getAttribute('data-start');
@@ -3251,12 +3294,19 @@ body.kwp-viewer-open {
         // already passed — it stays live through any gap until the next
         // release begins (e.g. Chapter 2 stays live all through July,
         // right up until Chapter 3 opens on Aug 3).
+        // Rows that share the same start date (Chapters 6 and 7 both drop
+        // on Dec 14) are live together.
         if (startDate <= today) {
-          currentRow = row;
+          if (!latestStart || startDate.getTime() > latestStart.getTime()) {
+            latestStart = startDate;
+            currentRows = [row];
+          } else if (startDate.getTime() === latestStart.getTime()) {
+            currentRows.push(row);
+          }
         }
       });
 
-      if (currentRow) {
+      currentRows.forEach(function(currentRow) {
         currentRow.classList.add('aor-current');
         var title = currentRow.querySelector('.aor-title');
         if (title && !title.querySelector('.aor-now-badge')) {
@@ -3265,7 +3315,7 @@ body.kwp-viewer-open {
           badge.textContent = 'Now';
           title.appendChild(badge);
         }
-      }
+      });
     })();
   </script>
 
@@ -5383,5 +5433,74 @@ window.KAYSWORKS_PORTFOLIO = [
 })();
 
   </script>
+<script>
+/* Header / in-page links: scroll to the real target and keep correcting while
+   lazy portfolio images load and shift the layout, so the scroll never stalls
+   partway down the Art Wall. */
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root = document.documentElement;
+  var raf = null, cancelled = false, savedBehavior = '';
+
+  function maxScroll() { return Math.max(0, root.scrollHeight - window.innerHeight); }
+  function topOf(el) {
+    var margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    return Math.min(maxScroll(), Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - margin));
+  }
+  function finish() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    root.style.scrollBehavior = savedBehavior;
+  }
+  function stop() { cancelled = true; if (raf) finish(); }
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { if (raf) stop(); }, { passive: true });
+  });
+
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  function scrollToTarget(getTarget) {
+    if (raf) finish();
+    cancelled = false;
+    savedBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    var start = window.pageYOffset;
+    var t0 = performance.now();
+    var dur = reduce ? 0 : Math.min(1100, 450 + Math.abs(getTarget() - start) * 0.1);
+    var stable = 0, last = -1;
+    function frame(now) {
+      if (cancelled) return;
+      var elapsed = now - t0;
+      var p = dur ? Math.min(1, elapsed / dur) : 1;
+      var target = getTarget();
+      window.scrollTo(0, p < 1 ? start + (target - start) * ease(p) : target);
+      if (p >= 1) {
+        if (Math.abs(window.pageYOffset - target) < 1.5 && Math.abs(target - last) < 1) stable++; else stable = 0;
+        last = target;
+        if (stable >= 30 || elapsed > dur + 3000) { finish(); return; }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var href = a.getAttribute('href');
+    if (href === '#') {
+      e.preventDefault();
+      scrollToTarget(function () { return 0; });
+      return;
+    }
+    var el = document.getElementById(decodeURIComponent(href.slice(1)));
+    if (!el) return;
+    e.preventDefault();
+    history.replaceState(null, '', href);
+    scrollToTarget(function () { return topOf(el); });
+  });
+})();
+</script>
 </body>
 </html>
