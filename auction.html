@@ -5533,8 +5533,15 @@ async function _ccPopulateChooserPrices(pairKey) {
 
 // The price feed answered after the first paint (slow network, cold API…). Repaint whatever was
 // showing a placeholder, so the collector goes straight from "…" to the right number.
+let _lastPaintedEthUsd = null;
 window.addEventListener("xtz-prices-updated", (ev) => {
-  if (!ev.detail?.first) return;
+  const nowEth = _xtzPriceState.ethUsd;
+  if (!ev.detail?.first) {
+    // Later refreshes used to update the number silently, leaving the screen on the old estimate.
+    const moved = _lastPaintedEthUsd && nowEth && Math.abs(nowEth - _lastPaintedEthUsd) / _lastPaintedEthUsd >= 0.01;
+    if (!moved) return;
+  }
+  _lastPaintedEthUsd = nowEth;
   try {
     const chooserOpen = document.getElementById("cc-chooser")?.classList.contains("show");
     if (chooserOpen) {
@@ -9894,7 +9901,7 @@ const _PRICE_FETCH_TIMEOUT_MS = 8000;
 // While we have no price at all, retry quickly instead of waiting a full TTL.
 const _PRICE_RETRY_MS         = [1500, 3000, 6000, 12000, 20000];
 // A refresh that moves either price by more than this since the last trusted one is treated as bad data.
-const _PRICE_MAX_JUMP         = 0.5;
+const _PRICE_MAX_JUMP         = 0.2;
 const _PRICE_JUMP_GUARD_MS    = 60 * 60 * 1000;
 
 const _xtzPriceState = {
@@ -10009,10 +10016,21 @@ async function _fetchXtzRate() {
   }
 }
 
+// Background tabs (esp. mobile Safari/Chrome) freeze setInterval, so the price can be hours old
+// when the collector comes back. Refetch the moment the tab wakes if the price is stale.
+const _PRICE_WAKE_STALE_MS = 60 * 1000;
+function _refreshPricesIfStale() {
+  if (document.hidden) return;
+  if (Date.now() - _xtzPriceState.fetchedAt > _PRICE_WAKE_STALE_MS) _fetchXtzRate();
+}
+
 function _initXtzPriceEngine() {
   if (_xtzPriceState.intervalId) return;
   _fetchXtzRate();
   _xtzPriceState.intervalId = setInterval(_fetchXtzRate, _XTZ_PRICE_TTL_MS);
+  document.addEventListener("visibilitychange", _refreshPricesIfStale);
+  window.addEventListener("focus", _refreshPricesIfStale);
+  window.addEventListener("pageshow", _refreshPricesIfStale);
 }
 
 /** True once a validated USD price pair has arrived. Nothing price-derived should be painted before this. */
