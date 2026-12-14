@@ -112,6 +112,10 @@
     background: radial-gradient(circle, rgba(77,94,62,0.12) 0%, transparent 68%);
   }
 
+  body.light .ao-hero-bg {
+    --hero-overlay: linear-gradient(180deg, rgba(251,244,232,0.86) 0%, rgba(241,227,205,0.8) 55%, rgba(241,227,205,0.94) 100%);
+  }
+
   body.light .ao-title,
   body.light .ao-chapter-name,
   body.light .ao-thread-title,
@@ -379,6 +383,15 @@
     background: radial-gradient(circle, rgba(107,124,92,0.09) 0%, transparent 68%);
     pointer-events: none;
   }
+  /* Hero background: Ìpàdé painting under a readability overlay */
+  .ao-hero-bg {
+    --hero-overlay: linear-gradient(180deg, rgba(24,15,10,0.74) 0%, rgba(24,15,10,0.62) 45%, rgba(24,15,10,0.9) 100%);
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-image: var(--hero-overlay), url('images/ipadeIj.webp');
+    background-size: cover; background-position: center; background-repeat: no-repeat;
+  }
+  body:not(.light) .ao-hero-inner { text-shadow: 0 1px 14px rgba(0,0,0,0.55); }
+  @media (max-width: 768px) { .ao-hero-bg { background-position: center 30%; } }
   .ao-eyebrow {
     font-family: 'Cinzel', serif; font-size: 0.72rem;
     letter-spacing: 0.45em; text-transform: uppercase;
@@ -448,6 +461,37 @@
     background: #d4a853;
     border-color: #d4a853;
   }
+  /* "Start an Auction" shimmer: a light sweep plus a soft gold glow */
+  .ao-auction-shimmer { position: relative; overflow: hidden; border-color: rgba(201,153,58,0.75); animation: aoAuctionGlow 2.6s ease-in-out infinite; }
+  .ao-auction-shimmer::after {
+    content: ''; position: absolute; top: 0; left: 0; width: 40%; height: 100%;
+    background: linear-gradient(100deg, transparent 0%, rgba(255,236,170,0.55) 50%, transparent 100%);
+    transform: translateX(-160%) skewX(-20deg);
+    animation: aoAuctionShine 3s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes aoAuctionShine { 0% { transform: translateX(-160%) skewX(-20deg); } 55%, 100% { transform: translateX(360%) skewX(-20deg); } }
+  @keyframes aoAuctionGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(201,153,58,0); } 50% { box-shadow: 0 0 14px 1px rgba(201,153,58,0.35); } }
+  body.light .ao-auction-shimmer { border-color: rgba(110,76,0,0.55); }
+  body.light .ao-auction-shimmer::after { background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.75) 50%, transparent 100%); }
+  @media (prefers-reduced-motion: reduce) { .ao-auction-shimmer, .ao-auction-shimmer::after { animation: none; } }
+  /* "Play the Puzzle": jigsaw lattice that drifts, plus a piece that snaps into place */
+  .ao-puzzle-btn.ao-puzzle-effect {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 18H4C4 13 14 13 14 18H36M18 0V22C23 22 23 32 18 32V36' fill='none' stroke='%23c9993a' stroke-opacity='0.32' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 36px 36px;
+    animation: aoPuzzleDrift 14s linear infinite;
+  }
+  .ao-puzzle-piece { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; transform-origin: center; animation: aoPieceSnap 4.2s ease-in-out infinite; }
+  .ao-puzzle-effect:hover .ao-puzzle-piece { animation-duration: 1.6s; }
+  @keyframes aoPuzzleDrift { from { background-position: 0 0; } to { background-position: 36px 36px; } }
+  @keyframes aoPieceSnap {
+    0%, 60% { transform: translate(-9px, -7px) rotate(-24deg); opacity: 0.4; }
+    70% { transform: translate(0, 0) rotate(0) scale(1.22); opacity: 1; }
+    78%, 92% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
+    100% { transform: translate(-9px, -7px) rotate(-24deg); opacity: 0.4; }
+  }
+  body.light .ao-puzzle-btn.ao-puzzle-effect { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 18H4C4 13 14 13 14 18H36M18 0V22C23 22 23 32 18 32V36' fill='none' stroke='%236e4c00' stroke-opacity='0.3' stroke-width='1'/%3E%3C/svg%3E"); }
+  @media (prefers-reduced-motion: reduce) { .ao-puzzle-btn.ao-puzzle-effect, .ao-puzzle-piece { animation: none; } }
   body.light .ao-puzzle-btn {
     color: #f5ede0; background: #6e4c00; border-color: #6e4c00;
   }
@@ -974,6 +1018,27 @@
   }
   #scriptModalPanel { animation: none; }
   #scriptModal.sm-open #scriptModalPanel { animation: smFadeUp 0.28s cubic-bezier(0.22,1,0.36,1) forwards; }
+  /* ── Full-screen reader: bars float over the text and toggle on tap ── */
+  @supports (height: 100dvh) { #scriptModal { height: 100dvh; } }
+  .sm-reader-header, .sm-reader-footer {
+    position: absolute; left: 0; right: 0; z-index: 6;
+    opacity: 0; visibility: hidden;
+    transition: transform 0.25s ease, opacity 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .sm-reader-header { top: 0; transform: translateY(-100%); padding-top: calc(0.8rem + env(safe-area-inset-top, 0px)); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .sm-reader-footer { bottom: 0; transform: translateY(100%); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+  #scriptModalPanel.sm-ui-on .sm-reader-header,
+  #scriptModalPanel.sm-ui-on .sm-reader-footer { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+  #scriptFullscreen[hidden], .sm-learn-link[hidden] { display: none !important; }
+  .sm-learn-link { display: inline-block; margin-top: 0.35rem; font-size: 0.78rem; letter-spacing: 0.06em; color: var(--gold); text-decoration: none; border-bottom: 1px solid rgba(201,153,58,0.35); }
+  .sm-learn-link:hover, .sm-learn-link:focus-visible { color: #f0c96c; border-color: #f0c96c; outline: 0; }
+  .sm-learn-end { margin: 2.5rem auto 1rem; max-width: 560px; padding: 1.4rem 1.2rem; text-align: center; border: 1px solid rgba(201,153,58,0.28); border-radius: 4px; background: rgba(201,153,58,0.05); }
+  .sm-learn-end p { margin: 0 0 0.9rem; color: var(--text-soft); }
+  .sm-learn-btn { min-height: 44px; padding: 0.65rem 1.2rem; border: 1px solid #d4aa51; border-radius: 3px; background: linear-gradient(145deg,#e3bf6b,#b67a2f); color: #211207; font-family: inherit; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; }
+  .sm-learn-btn:hover { filter: brightness(1.08); }
+  .sm-reader-hint { position: absolute; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); z-index: 5; transform: translate(-50%, 10px); padding: 0.55rem 1rem; border-radius: 999px; background: rgba(20,16,13,0.92); border: 1px solid rgba(201,153,58,0.35); color: var(--text-soft); font-size: 0.8rem; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s ease, transform 0.3s ease; }
+  .sm-reader-hint.sm-show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .sm-reader-header, .sm-reader-footer, .sm-reader-hint { transition: none !important; } }
   /* Modal body typography inherits script styles */
   #scriptModalBody { font-family: 'Crimson Pro', serif; font-size: clamp(1.05rem, 2.2vw, 1.18rem); line-height: 1.75; color: var(--text-soft); }
   #scriptModalBody p { margin-bottom: 1.15rem; }
@@ -2238,6 +2303,7 @@
 
 <!-- ── HERO ── -->
 <header class="ao-hero">
+  <div class="ao-hero-bg" aria-hidden="true"></div>
   <div class="ao-hero-inner">
   <p class="ao-eyebrow">Kaysworks · New Series · 2026</p>
   <h1 class="ao-title">Àpótí <em>Ọlọ́wẹ̀</em></h1>
@@ -2264,8 +2330,11 @@
     <button type="button" class="ao-puzzle-btn" data-script-open="ch1">
       <span>&#9632;</span> Enter the Story
     </button>
-    <a class="ao-puzzle-btn ao-puzzle-link" href="/puzzle">
-      <span>&#9632;</span> Play the Puzzle
+    <a class="ao-puzzle-btn ao-puzzle-link ao-auction-shimmer" href="/auction">
+      <span>&#9632;</span> Start an Auction
+    </a>
+    <a class="ao-puzzle-btn ao-puzzle-link ao-puzzle-effect" href="/puzzle">
+      <svg class="ao-puzzle-piece" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5H10C10 2.5 14 2.5 14 5H19V10C21.5 10 21.5 14 19 14V19H14C14 16.5 10 16.5 10 19H5V14C7.5 14 7.5 10 5 10Z"/></svg> Play the Puzzle
     </a>
   </div>
   </div>
@@ -3322,12 +3391,13 @@ imgGrey.src = SRC_GREY;
 
 <!-- ── FOOTER ── -->
 <!-- ── SCRIPT MODAL ── -->
-<div id="scriptModal" role="dialog" aria-modal="true" aria-labelledby="scriptModalTitle" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(6,4,3,0.97);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden;display:none;align-items:center;justify-content:center;padding:clamp(0px,2vw,1.5rem);">
-  <div id="scriptModalPanel" style="position:relative;width:min(1100px,100%);height:min(88vh,100%);max-height:100%;background:#0f0c09;display:flex;flex-direction:column;box-shadow:0 32px 80px rgba(0,0,0,0.8);border:1px solid rgba(201,153,58,0.2);border-radius:clamp(0px,1vw,6px);overflow:hidden;">
+<div id="scriptModal" role="dialog" aria-modal="true" aria-labelledby="scriptModalTitle" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(6,4,3,0.97);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden;display:none;align-items:stretch;justify-content:center;padding:0;">
+  <div id="scriptModalPanel" style="position:relative;width:100%;height:100%;max-height:100%;background:#0f0c09;display:flex;flex-direction:column;border:0;border-radius:0;overflow:hidden;">
     <div class="sm-reader-header">
       <div class="sm-reader-heading">
         <p id="scriptModalKicker" class="ao-script-kicker" style="margin-bottom:0.25rem;"></p>
         <h2 id="scriptModalTitle" style="font-family:'Cinzel',serif;font-size:clamp(1.1rem,3vw,1.4rem);font-weight:400;letter-spacing:0.1em;text-transform:uppercase;font-variant:normal;color:var(--text);margin:0;"></h2>
+        <a href="#schedule" id="scriptLearnMore" class="sm-learn-link" data-learn-more hidden>Learn more about this chapter &rsaquo;</a>
       </div>
       <div class="sm-reader-actions">
         <div class="sm-share-wrap">
@@ -3340,10 +3410,11 @@ imgGrey.src = SRC_GREY;
             <button type="button" data-script-share="whatsapp">Send on WhatsApp</button>
           </div>
         </div>
+        <button class="sm-icon-btn" id="scriptFullscreen" type="button" aria-label="Toggle full screen" title="Full screen" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 6V1.5H6M10 1.5h4.5V6M14.5 10v4.5H10M6 14.5H1.5V10"/></svg></button>
         <button class="sm-icon-btn" id="scriptModalClose" type="button" aria-label="Close script">&times;</button>
       </div>
     </div>
-    <div id="scriptModalBody" style="flex:1;overflow-y:auto;padding:clamp(1.25rem,4vw,2.5rem) clamp(1rem,4vw,2.5rem);-webkit-overflow-scrolling:touch;background:#0f0c09;"></div>
+    <div id="scriptModalBody" style="flex:1;overflow-y:auto;padding:clamp(4rem,9vw,5rem) max(clamp(1rem,4vw,2.5rem),calc((100% - 780px) / 2)) clamp(5rem,10vw,6rem);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#0f0c09;"></div>
     <div class="sm-reader-footer">
       <div class="sm-reader-nav" aria-label="Script chapter navigation">
           <button id="scriptPrevChapter" type="button" aria-label="Read previous chapter">&#8249;&nbsp; Prev</button>
@@ -3354,6 +3425,7 @@ imgGrey.src = SRC_GREY;
           <button id="scriptNextChapter" type="button" aria-label="Read next chapter">Next &nbsp;&#8250;</button>
       </div>
     </div>
+    <div id="scriptReaderHint" class="sm-reader-hint" aria-hidden="true">Tap the page to show or hide the menu</div>
   </div>
 </div>
 
@@ -5177,27 +5249,27 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Anifowose",
       "stage": null,
-      "text": "of course i didn’t!"
+      "text": "Of course I didn’t!"
     },
     {
       "speaker": "Owonikoko",
       "stage": null,
-      "text": "It couldn’t be right? He wouldn’t be capable of that, right?"
+      "text": "It couldn’t be him, could it? He wouldn’t be capable of that, right?"
     },
     {
       "speaker": "Anifowose",
       "stage": null,
-      "text": "let’s go and see him."
+      "text": "Let’s go and see him."
     },
     {
       "speaker": "Owonikoko",
       "stage": null,
-      "text": "and what if he was the one; he didn’t spare Mọ́rẹ́nikẹ́; what makes you think we are so special?"
+      "text": "And what if he was the one; he didn’t spare Mọ́rẹ́nikẹ́; what makes you think we are so special?"
     },
     {
       "speaker": "Anifowose",
       "stage": null,
-      "text": "but what if we are framed for this entire thing? If we hush, i don’t think he will make things difficult for us."
+      "text": "But what if we are framed for this entire thing? If we hush, I don’t think he will make things difficult for us."
     },
     {
       "action": "They departed in the middle of the night towards Dàpọ̀’s place, unknown to them that they were trailed."
@@ -5205,7 +5277,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Dàpọ̀",
       "stage": null,
-      "text": "Damn it! Damn it all! why did he have to interfere! I only asked the Archer to nick her; why did Ayọ̀ have to play hero; in that case he should have done me a favor and just died, yet that greedy bastard is still fighting for his life. I haven’t heard from the incompetent fool; was he caught?"
+      "text": "Damn it! Damn it all! Why did he have to interfere! I only asked the Archer to nick her; why did Ayọ̀ have to play hero; in that case he should have done me a favor and just died, yet that greedy bastard is still fighting for his life. I haven’t heard from the incompetent fool; was he caught?"
     },
     {
       "action": "Biting his fingernails."
@@ -5235,17 +5307,17 @@ window.aoMountChapterComments=function(chapter,reader){
       "action": "Anifowose and Owonikoko jumped in fright."
     },
     {
-      "speaker": "Owonikiko",
+      "speaker": "Owonikoko",
       "stage": null,
       "text": "What’s the meaning of this? And why do we need to explain anything to you?"
     },
     {
       "speaker": "Délé",
       "stage": null,
-      "text": "I just found it suspicious after the series of incidences on the engagement day; your actions stood out too much."
+      "text": "I just found it suspicious after the series of incidents on the engagement day; your actions stood out too much."
     },
     {
-      "action": "As they were speaking, Dàpọ̀ peered through the crack of his window and saw the confrontation happening at threshold. He didn’t think much before jumping out the window, escaping into the forest. He ran as fast as his foot could take him."
+      "action": "As they were speaking, Dàpọ̀ peered through the crack of his window and saw the confrontation happening at the threshold. He didn’t think much before jumping out the window, escaping into the forest. He ran as fast as his feet could take him."
     },
     {
       "speaker": "Dàpọ̀",
@@ -5253,7 +5325,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Damn it all, I’ll just hide for now; it’s going to get really troublesome if I am captured."
     },
     {
-      "action": "he barely completed the sentence when he felt two strong grips on his shoulders; with a quick tackle, he was brought to the ground by Délé’s comrades.",
+      "action": "He barely completed the sentence when he felt two strong grips on his shoulders; with a quick tackle, he was brought to the ground by Délé’s comrades.",
       "emphasis": true
     },
     {
@@ -5262,13 +5334,13 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Délé",
       "stage": null,
-      "text": "it seems the rabbit has been caught; I wonder why he ran off if he had nothing to hide? You should follow us as well; it is pointless trying to struggle with your old bones; you can try, but you should know that i have no problem disciplining my elders."
+      "text": "It seems the rabbit has been caught; I wonder why he ran off if he had nothing to hide? You should follow us as well; it is pointless trying to struggle with your old bones; you can try, but you should know that I have no problem disciplining my elders."
     },
     {
-      "action": "The Old men stared at each other and sighed."
+      "action": "The old men stared at each other and sighed."
     },
     {
-      "speaker": "Owonikiko",
+      "speaker": "Owonikoko",
       "stage": "shaking his head",
       "text": "You won’t have to go through that trouble, young man."
     },
@@ -5281,7 +5353,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "scene": "Mọ́rẹ́nikẹ́’s Hut"
     },
     {
-      "action": "An earthen pot laid beside the bed, filled with charcoal; a pot of herbs boiled on it, its medicinal aroma filling the room. A figure laid on the bed, unmoving, while a Mọ́rẹ́nikẹ́, Aríkẹ́ and her attendants tended to him. It had been two days since the engagement. Ayọ̀ suddenly stirred in the bed, trying to find a comfortable position; he winced in pain, then opened his eyes, drawing the attention of the remaining people in the room."
+      "action": "An earthen pot lay beside the bed, filled with charcoal; a pot of herbs boiled on it, its medicinal aroma filling the room. A figure lay on the bed, unmoving, while Mọ́rẹ́nikẹ́, Aríkẹ́ and her attendants tended to him. It had been two days since the engagement. Ayọ̀ suddenly stirred in the bed, trying to find a comfortable position; he winced in pain, then opened his eyes, drawing the attention of the remaining people in the room."
     },
     {
       "speaker": "Aríkẹ́",
@@ -5291,7 +5363,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "Ayọ̀, I have been so worried about you. You had been unconscious for two days and you were burning up seriously; the fever broke few hours ago."
+      "text": "Ayọ̀, I have been so worried about you. You had been unconscious for two days and you were burning up seriously; the fever broke a few hours ago."
     },
     {
       "speaker": "Ayọ̀",
@@ -5316,7 +5388,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "Look at you; you barely woke up and you won’t rest with the questions; you should focus on recovering first; there will be enough time to answer your questions later."
+      "text": "Look at you; you’ve barely woken up and you won’t rest with the questions; you should focus on recovering first; there will be enough time to answer your questions later."
     },
     {
       "action": "Mọ́rẹ́nikẹ́ signaled to Aríkẹ́ with her eyes to excuse them."
@@ -5368,7 +5440,7 @@ window.aoMountChapterComments=function(chapter,reader){
     },
     {
       "speaker": "Ayọ̀",
-      "stage": "Ayọ̀ yelped",
+      "stage": "yelping",
       "text": "Owww, have mercy."
     },
     {
@@ -5377,7 +5449,10 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "it was a wonderful surprise seeing the six beaded cowrie in the box; I had given you your reply before the unfortunate interruption; at least now i get you a proper one. Ayọ̀ held her hands, his words lodged in his throat."
+      "text": "It was a wonderful surprise seeing the six beaded cowries in the box; I had given you your reply before the unfortunate interruption; at least now I get you a proper one."
+    },
+    {
+      "action": "Ayọ̀ held her hands, his words lodged in his throat."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
@@ -5387,7 +5462,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "I’m sorry, I just did that instinctually, you know I can’t bear to see you hurt."
+      "text": "I’m sorry, I just did that instinctively, you know I can’t bear to see you hurt."
     },
     {
       "speaker": "Ayọ̀",
@@ -5446,13 +5521,13 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Serves you right for creeping up on me like that."
     },
     {
-      "action": "The couple continued their discussion into the night, baring their heart before each other, and on the other side of the compound another couple was discussing about curiosity and courtesy."
+      "action": "The couple continued their discussion into the night, baring their hearts before each other, and on the other side of the compound another couple was discussing curiosity and courtesy."
     },
     {
       "scene": "Next day: Ìdájọ́"
     },
     {
-      "action": "A meeting had me called and the Òtún Oba was sent by the king to preside over the judgment. The heads of the three families, the aggrieved, aggressors and key witnesses were present in Ayọ̀’s courtyard."
+      "action": "A meeting had been called and the Òtún Oba was sent by the king to preside over the judgment. The heads of the three families, the aggrieved, aggressors and key witnesses were present in Ayọ̀’s courtyard."
     },
     {
       "speaker": "Àṣàkẹ́",
@@ -5462,7 +5537,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Dàpọ̀",
       "stage": null,
-      "text": "It was just a little scare; i didn’t expect the situation to develop to that extent, Dad."
+      "text": "It was just a little scare; I didn’t expect the situation to develop to that extent, Dad."
     },
     {
       "speaker": "Dàpọ̀",
@@ -5490,7 +5565,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Báyọ̀",
       "stage": null,
-      "text": "Òtún, we will wait for your ruling, but we just want you to know that we have washed our hands off these two."
+      "text": "Òtún, we will wait for your ruling, but we just want you to know that we have washed our hands of these two."
     },
     {
       "speaker": "Òtún",
@@ -5500,7 +5575,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Dàpọ̀",
       "stage": null,
-      "text": "I just thought it was a shame that she will just marry him of all people; I thought we had a silent acquiescence between our families that she will be my bride. The match would have been proper, the bonds between our houses would have been strengthened, and we will mutually benefit. Like I said, I never meant for it to escalate to this extent."
+      "text": "I just thought it was a shame that she would just marry him of all people; I thought we had a silent acquiescence between our families that she would be my bride. The match would have been proper, the bonds between our houses would have been strengthened, and we would mutually benefit. Like I said, I never meant for it to escalate to this extent."
     },
     {
       "speaker": "Òtún",
@@ -5515,7 +5590,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Àrẹ̀mú",
       "stage": null,
-      "text": "We are appalled as a family on what happened throughout the day, from the robbery we experienced in the morning to the death scare later on in the day; we want the harshest punishment you can offer. Who is to say this spawn of the dev... (Catching Àṣàkẹ́’s expression)... This terrible child would do again if we let him off lightly?"
+      "text": "We are appalled as a family at what happened throughout the day, from the robbery we experienced in the morning to the death scare later on in the day; we want the harshest punishment you can offer. Who is to say this spawn of the dev... (Catching Àṣàkẹ́’s expression)... This terrible child would do again if we let him off lightly?"
     },
     {
       "speaker": "Báyọ̀",
@@ -5560,7 +5635,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Àṣàkẹ́",
       "stage": "sighing",
-      "text": "we will do as you ordered, Òtún."
+      "text": "We will do as you ordered, Òtún."
     },
     {
       "speaker": "Báyọ̀",
@@ -5570,7 +5645,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Òtún",
       "stage": null,
-      "text": "I will leave the rest of the details to you to sort out. I will also like to thank Délé and his men for capturing them on such short notice."
+      "text": "I will leave the rest of the details to you to sort out. I would also like to thank Délé and his men for capturing them on such short notice."
     },
     {
       "speaker": "Délé",
@@ -5589,29 +5664,29 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Àkànmú",
       "stage": null,
-      "text": "Haha, he said it would have my back, but here I am fighting for my life while he will be sent off to God knows where. Why do I have to bear the heavier consequence?"
+      "text": "Haha, he said he would have my back, but here I am fighting for my life while he will be sent off to God knows where. Why do I have to bear the heavier consequence?"
     },
     {
-      "action": "He smacked his hand, killing the mosquito that had landed on it, not the first and definitely not the last. His arms were already full of mosquito bite. He heard strange movements behind him and when he turned, he saw a leopard few meters away, trying to ambush an unsuspecting antelope. He had heard about the terror of the evil forest, and there it was in the flesh, a leopard; and if he was not careful, he might become the next prey."
-    },
-    {
-      "speaker": "Àkànmú",
-      "stage": null,
-      "text": "Just my luck, is this how this ends for me? haha, what was I expecting? Fairness? What a joke. But I won’t go down easily."
-    },
-    {
-      "action": "He felt tired, but the adrenaline took over; he crouched, putting some distance between them, and proceeded deeper into the forest. He had to find a safe space fast. In the past 30 minutes, he had already had close shaves with the abominable beast; it seemed that it had caught his scent and had been trailing him; he hadn’t felt the exhaustion all the while, but it became evident the more time went, and just as he was about to succumb, he saw a hut in the distance."
+      "action": "He smacked his hand, killing the mosquito that had landed on it, not the first and definitely not the last. His arms were already full of mosquito bites. He heard strange movements behind him and when he turned, he saw a leopard a few meters away, trying to ambush an unsuspecting antelope. He had heard about the terror of the evil forest, and there it was in the flesh, a leopard; and if he was not careful, he might become the next prey."
     },
     {
       "speaker": "Àkànmú",
       "stage": null,
-      "text": "I see lights; this must be a hunter’s hut, but who will be so crazy to live in this cursed place? No matter, they will be more reasonable than this beast."
+      "text": "Just my luck, is this how this ends for me? Haha, what was I expecting? Fairness? What a joke. But I won’t go down easily."
     },
     {
-      "action": "He found new vigor and increased his pace; the leopard seemed to notice him and chased after him; the beast was almost upon him when he felt a gust of wind go past his face. He fell over from exhaustion and disorientation; he caught a figure at the threshold of the hut with a bow raised, and he heard the leopard’s painful growl recede into the forest. He laid there unmoving, utterly spent. After a few minutes, a figure loomed over him, but he couldn’t make out their face as he was losing consciousness. The last thing he heard was “so we have a guest after all this time.”"
+      "action": "He felt tired, but the adrenaline took over; he crouched, putting some distance between them, and proceeded deeper into the forest. He had to find a safe space fast. In the past 30 minutes, he had already had close shaves with the abominable beast; it seemed that it had caught his scent and had been trailing him; he hadn’t felt the exhaustion all the while, but it became evident the more time went by, and just as he was about to succumb, he saw a hut in the distance."
     },
     {
-      "action": "------------------------------------------------------------------------------------------------------------------- Dàpọ̀ was accompanied by two attendants; he had begged for more, but he was promptly thrown out; he had to make it out of the village in the night because he couldn’t bear to face the ire of the villagers. He had been traversing the forest for the past two hours, and he should be out of it by dawn. His thoughts were interrupted by a whistle. He stopped in his tracks, having a quick glance around; his attendants were tense as well."
+      "speaker": "Àkànmú",
+      "stage": null,
+      "text": "I see lights; this must be a hunter’s hut, but who would be so crazy to live in this cursed place? No matter, they will be more reasonable than this beast."
+    },
+    {
+      "action": "He found new vigor and increased his pace; the leopard seemed to notice him and chased after him; the beast was almost upon him when he felt a gust of wind go past his face. He fell over from exhaustion and disorientation; he caught a figure at the threshold of the hut with a bow raised, and he heard the leopard’s painful growl recede into the forest. He lay there unmoving, utterly spent. After a few minutes, a figure loomed over him, but he couldn’t make out their face as he was losing consciousness. The last thing he heard was “so we have a guest after all this time.”"
+    },
+    {
+      "action": "Dàpọ̀ was accompanied by two attendants; he had begged for more, but he was promptly thrown out; he had to make it out of the village in the night because he couldn’t bear to face the ire of the villagers. He had been traversing the forest for the past two hours, and he should be out of it by dawn. His thoughts were interrupted by a whistle. He stopped in his tracks, having a quick glance around; his attendants were tense as well."
     },
     {
       "speaker": "Dàpọ̀",
@@ -5626,10 +5701,10 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Dàpọ̀",
       "stage": null,
-      "text": "Quick! Put off the the lamp!"
+      "text": "Quick! Put out the lamp!"
     },
     {
-      "action": "But it was too late; the sound of footsteps approached them. Two menacing, muscular men came into view wielding machetes; their face were covered in ash; the top half of their body was bare, while the second half was covered in antelope skin."
+      "action": "But it was too late; the sound of footsteps approached them. Two menacing, muscular men came into view wielding machetes; their faces were covered in ash; the top halves of their bodies were bare, while the lower halves were covered in antelope skin."
     },
     {
       "speaker": "Ṣeun",
@@ -5670,7 +5745,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Bode",
       "stage": null,
-      "text": "Yes, there is indeed something you can help us with, or rather what we can help you with. We saw that you were burdened with your... <em class=\"ao-script-stage\">(staring at the Items carried by the attendants)</em> belongings, and we want to help you with that problem."
+      "text": "Yes, there is indeed something you can help us with, or rather what we can help you with. We saw that you were burdened with your... <em class=\"ao-script-stage\">(staring at the items carried by the attendants)</em> belongings, and we want to help you with that problem."
     },
     {
       "speaker": "Dàpọ̀",
@@ -5715,15 +5790,15 @@ window.aoMountChapterComments=function(chapter,reader){
       "scene": "Ayọ̀’s residence"
     },
     {
-      "action": "It was the wee hours of the morning and the compound was alive with activities; the porters were being directed by Délé and Ayọ̀’s dad. The Rooster was very enthusiastic with his crowing this morning, interrupting the little sleep Ayọ̀ had managed to get. Ayọ̀ rose from the bed, wincing a little; the wound from the arrow had healed nicely but not yet fully. Thinking about the agbo that he had taken for the past two weeks, he couldn’t help but shudder; why did it have to taste so vile? Vile as it was, he had to admit that they were pretty effective. He had to stomach it because he couldn’t wait to complete his marriage with Mọ́rẹ́nikẹ́. Putting the thoughts behind him, he cracked the window open to witness the organized chaos. He couldn’t help but smile to himself."
+      "action": "It was the wee hours of the morning and the compound was alive with activity; the porters were being directed by Délé and Ayọ̀’s dad. The rooster was very enthusiastic with his crowing this morning, interrupting the little sleep Ayọ̀ had managed to get. Ayọ̀ rose from the bed, wincing a little; the wound from the arrow had healed nicely but not yet fully. Thinking about the agbo that he had taken for the past two weeks, he couldn’t help but shudder; why did it have to taste so vile? Vile as it was, he had to admit that they were pretty effective. He had to stomach it because he couldn’t wait to complete his marriage with Mọ́rẹ́nikẹ́. Putting the thoughts behind him, he cracked the window open to witness the organized chaos. He couldn’t help but smile to himself."
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "Today is the day huh? I will still kill that stupid chicken later; it will be our first meal after our marriage."
+      "text": "Today is the day, huh? I will still kill that stupid chicken later; it will be our first meal after our marriage."
     },
     {
-      "action": "He looked at the table in the corner where his wedding attire lay neatly folded; a red aso oke agbada, buba and sokoto. His beads were placed at the side of the attire: an ivory bead, an heirloom from his grandfather, two carved wooden beads, and a pair of coral beads; they belonged to his dad, but they were now his. His mom had made sure this was arranged the night before. he heard footsteps by his door, snapping him from his thoughts."
+      "action": "He looked at the table in the corner where his wedding attire lay neatly folded; a red aso oke agbada, buba and sokoto. His beads were placed at the side of the attire: an ivory bead, an heirloom from his grandfather, two carved wooden beads, and a pair of coral beads; they belonged to his dad, but they were now his. His mom had made sure this was arranged the night before. He heard footsteps by his door, snapping him from his thoughts."
     },
     {
       "speaker": "Abíkẹ́",
@@ -5748,7 +5823,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Abíkẹ́",
       "stage": null,
-      "text": "What do you want me to do with you? I already have a husband already."
+      "text": "What do you want me to do with you? I already have a husband."
     },
     {
       "speaker": "Ayọ̀",
@@ -5771,7 +5846,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "yes, you can."
+      "text": "Yes, you can."
     },
     {
       "action": "Ayọ̀’s mum and dad entered and stared at him, admiring his full attire."
@@ -5779,7 +5854,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Àrẹ̀mú",
       "stage": null,
-      "text": "Haha, looking handsome, young man; i know you got your looks from me, but this even makes it more apparent."
+      "text": "Haha, looking handsome, young man; I know you got your looks from me, but this makes it even more apparent."
     },
     {
       "speaker": "Ayọ̀",
@@ -5792,12 +5867,12 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Look at him go; you can’t even compliment properly without massaging your ego. The only thing he got from you is his big head. The rest he got from me."
     },
     {
-      "action": "Ignoring her husband’s rebuttals, she went to adjust Ayọ̀’s Clothing."
+      "action": "Ignoring her husband’s rebuttals, she went to adjust Ayọ̀’s clothing."
     },
     {
       "speaker": "Abíkẹ́",
       "stage": null,
-      "text": "Come here; it’s like you want Mọ́rẹ́nikẹ́ to turn you away (adjusting his cap from the right to left); you are no longer a bachelor, young man."
+      "text": "Come here; it’s like you want Mọ́rẹ́nikẹ́ to turn you away (adjusting his cap from right to left); you are no longer a bachelor, young man."
     },
     {
       "action": "They laughed amongst themselves."
@@ -5805,7 +5880,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Abíkẹ́",
       "stage": null,
-      "text": "Your favorite meal, Pounded yam and egusi, is on the way; we can’t have you have starving on this special day."
+      "text": "Your favorite meal, pounded yam and egusi, is on the way; we can’t have you starving on this special day."
     },
     {
       "speaker": "Ayọ̀",
@@ -5813,20 +5888,20 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Thank you very much, ma."
     },
     {
-      "speaker": "Ayọ̀’s Dad",
+      "speaker": "Àrẹ̀mú",
       "stage": null,
-      "text": "It seems like yesterday that i held your little arms, and now you will be creating your family."
+      "text": "It seems like yesterday that I held your little arms, and now you will be creating your family."
     },
     {
       "action": "Abíkẹ́ stared at him with amusement."
     },
     {
-      "speaker": "Ayọ̀",
+      "speaker": "Abíkẹ́",
       "stage": null,
-      "text": "now we wait to receive your bride; if you would excuse me, I will go attend to the cooks now."
+      "text": "Now we wait to receive your bride; if you would excuse me, I will go attend to the cooks now."
     },
     {
-      "action": "She left the men to their devices. Her husband and I had done their best to take care of Ayọ̀, but she knew that He had more things to tell him, especially today."
+      "action": "She left the men to their devices. She and her husband had done their best to take care of Ayọ̀, but she knew he had more things to tell him, especially today."
     },
     {
       "scene": "Mọ́rẹ́nikẹ́’s Compound"
@@ -5837,7 +5912,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "Today is the day huh? (Having a wiff of the air, she sighed) this Aroma is going to blind my nose."
+      "text": "Today is the day, huh? (Having a whiff of the air, she sighed) this aroma is going to blind my nose."
     },
     {
       "action": "Mọ́rẹ́nikẹ́ opened the window, letting the first rays of the morning in. Her mom caught sight of it and approached the door, knocking lightly."
@@ -5845,7 +5920,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Aríkẹ́",
       "stage": null,
-      "text": "Iyawo, can i come in?"
+      "text": "Iyawo, can I come in?"
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
@@ -5861,7 +5936,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Iyawo, we have a lot to do; I have already called the attendants to bring in your attire, but in the meantime, go have your bath."
     },
     {
-      "action": "Mọ́rẹ́nikẹ́ returned from her bath and returned to a room full of attendants, herbs and concoctions, staring at her with excitement."
+      "action": "Mọ́rẹ́nikẹ́ came back from her bath to a room full of attendants, herbs and concoctions, staring at her with excitement."
     },
     {
       "speaker": "Aríkẹ́",
@@ -5869,7 +5944,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "It’s good that you are back, they will help you with getting ready."
     },
     {
-      "action": "As soon as she said that, the attendants got to work. Mọ́rẹ́nikẹ́ was dragged to a corner of the room where she was lathered with shea butter, cam wood and fragrant oil. Her eyes were lined with Tiro. Her hair had been done the day before and it was now being lined with beads and cowries. her Iro and buba was worn and her gele was wrapped tightly around her head. They worked like a machine, transforming Mọ́rẹ́nikẹ́ to a proper Yoruba bride."
+      "action": "As soon as she said that, the attendants got to work. Mọ́rẹ́nikẹ́ was dragged to a corner of the room where she was lathered with shea butter, cam wood and fragrant oil. Her eyes were lined with tiro. Her hair had been done the day before and it was now being lined with beads and cowries. Her iro and buba were worn and her gele was wrapped tightly around her head. They worked like a machine, transforming Mọ́rẹ́nikẹ́ into a proper Yoruba bride."
     },
     {
       "speaker": "Aríkẹ́",
@@ -5884,10 +5959,10 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Aríkẹ́",
       "stage": null,
-      "text": "haha, I can’t wait for Báyọ̀ to see this."
+      "text": "Haha, I can’t wait for Báyọ̀ to see this."
     },
     {
-      "action": "Aríkẹ́ asked one of the ladies in waiting to go fetch him. she quickly returned with him."
+      "action": "Aríkẹ́ asked one of the ladies in waiting to go fetch him. She quickly returned with him."
     },
     {
       "speaker": "Aríkẹ́",
@@ -5910,10 +5985,10 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "I have called the drummers and the rest of our relatives; in an hour we will be on our way to our in-laws’ house; in the meantime, I have sent someone to get you your meal; you will need all the energy you can get."
     },
     {
-      "action": "An hour later the bride and her entourage departed, heralded by the drummers who beat the drums feverishly, attracting the attention of the villages as they proceeded to the in-laws’ place. at certain junctions they stop while Mọ́rẹ́nikẹ́ dances to heart’s content. This continued till they arrived at Ayọ̀’s compound."
+      "action": "An hour later the bride and her entourage departed, heralded by the drummers who beat the drums feverishly, attracting the attention of the villagers as they proceeded to the in-laws’ place. At certain junctions they stopped while Mọ́rẹ́nikẹ́ danced to her heart’s content. This continued till they arrived at Ayọ̀’s compound."
     },
     {
-      "action": "Ayọ̀ had just been concluding his talk with his dad when they heard the drumming from afar. Abíkẹ́ came knocking at his door."
+      "action": "Ayọ̀ had just concluded his talk with his dad when they heard the drumming from afar. Abíkẹ́ came knocking at his door."
     },
     {
       "speaker": "Ayọ̀",
@@ -5941,18 +6016,18 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Àrẹ̀mú",
       "stage": "coughing",
-      "text": "we were talking about life, you know."
+      "text": "We were talking about life, you know."
     },
     {
       "speaker": "Abíkẹ́",
       "stage": null,
-      "text": "Sure, sure. let’s go; now we have to welcome the bride. Ayọ̀, you wait behind while we go make sure that the ground is wet for her."
+      "text": "Sure, sure. Let’s go; now we have to welcome the bride. Ayọ̀, you wait behind while we go make sure that the ground is wet for her."
     },
     {
-      "action": "Abíkẹ́ proceeded to the entrance; at the time the drumming reached its peak, and then it was ended. The two families had now met. The senior women of the groom’s household, led by Abíkẹ́, received her, washed her feet and lead the blessing. Mọ́rẹ́nikẹ́ and her company were ushered into the compound where the male elders, led by Àrẹ̀mú, pronounced more blessings on her as the company chorused “Ase.” The bride’s company was settled in, and it was time for the groom to meet his bride."
+      "action": "Abíkẹ́ proceeded to the entrance; as the drumming reached its peak, and then it ended. The two families had now met. The senior women of the groom’s household, led by Abíkẹ́, received her, washed her feet and led the blessing. Mọ́rẹ́nikẹ́ and her company were ushered into the compound where the male elders, led by Àrẹ̀mú, pronounced more blessings on her as the company chorused “Ase.” The bride’s company was settled in, and it was time for the groom to meet his bride."
     },
     {
-      "action": "Ayọ̀ had heard the activity outside, he couldn’t help but sneak a peek outside his window at the activity going on. So when it was time to step out, he didn’t wait for the knock before opening it; as a result, he bumped into his uncle Délé at the door."
+      "action": "Ayọ̀ had heard the commotion outside and couldn’t help but sneak a peek through his window at the activity going on. So when it was time to step out, he didn’t wait for the knock before opening the door; as a result, he bumped into his uncle Délé."
     },
     {
       "speaker": "Délé",
@@ -5962,7 +6037,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": "laughing sheepishly",
-      "text": "yes uncle."
+      "text": "Yes uncle."
     },
     {
       "action": "Délé proceeded to smooth the crease in Ayọ̀’s agbada."
@@ -5973,7 +6048,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "Alright, we are good; take a deep breath; we don’t want you fumbling over yourself."
     },
     {
-      "action": "Ayọ̀ laughed and comported himself. Accompanied by Délé, he went to address his bride and In-laws. The compound was already teeming with guests, but his eyes were riveted on Mọ́rẹ́nikẹ́. He missed a step, but Délé quickly held him up."
+      "action": "Ayọ̀ laughed and comported himself. Accompanied by Délé, he went to address his bride and in-laws. The compound was already teeming with guests, but his eyes were riveted on Mọ́rẹ́nikẹ́. He missed a step, but Délé quickly held him up."
     },
     {
       "speaker": "Délé",
@@ -5981,7 +6056,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "After all my talk you still can’t comport yourself."
     },
     {
-      "action": "Mọ́rẹ́nikẹ́ saw the entire fiasco and chuckled to herself. Watching as Ayọ̀ came before her family and prostrated, greeting them and welcoming them, he then proceeded to the seat by her side, all the while keeping his eyes glued on her."
+      "action": "Mọ́rẹ́nikẹ́ saw the entire fiasco and chuckled to herself, watching as Ayọ̀ came before her family and prostrated, greeting and welcoming them. He then proceeded to the seat by her side, all the while keeping his eyes glued on her."
     },
     {
       "speaker": "Ayọ̀",
@@ -6009,15 +6084,15 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": "laughing",
-      "text": "I have prostrated to them already, that is enough. I am afraid that if i blink for a second, you will disappear; surely this is not a dream, right?"
+      "text": "I have prostrated to them already, that is enough. I am afraid that if I blink for a second, you will disappear; surely this is not a dream, right?"
     },
     {
-      "action": "Mọ́rẹ́nikẹ́ placed her hands at his side and pinched. Ayọ̀ flinched a little, laughing bitterly."
+      "action": "Mọ́rẹ́nikẹ́ placed her hands at his side and pinched. Ayọ̀ flinched a little, laughing sheepishly."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "I hope that has convinced you that I am real. if you are not sure, I can pinch you again."
+      "text": "I hope that has convinced you that I am real. If you are not sure, I can pinch you again."
     },
     {
       "speaker": "Ayọ̀",
@@ -6025,27 +6100,27 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "That one is more than enough."
     },
     {
-      "action": "The couples were blessed as the parents and elders on both sides took turns blessing their marriage, as the guests chanted Ase. The couple returned to their seat, and the meals were distributed among the guest."
+      "action": "The couple was blessed as the parents and elders on both sides took turns blessing their marriage, as the guests chanted Ase. The couple returned to their seat, and the meals were distributed among the guests."
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "it would seem your uncle over there likes amala; that would be the fourth serving I have seen."
+      "text": "It would seem your uncle over there likes amala; that would be the fourth serving I have seen."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "nevermind that, look at your aunty over there; she is on her tenth cup of palm wine; is she an incarnation of a palmwine gourd?"
+      "text": "Never mind that, look at your aunty over there; she is on her tenth cup of palm wine; is she an incarnation of a palm wine gourd?"
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "Talking about Palmwine, what happened to your favourite uncles? I don’t see them around."
+      "text": "Talking about palm wine, what happened to your favorite uncles? I don’t see them around."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "favourite? (She laughed and then sighed) They were too ashamed to come, so they stayed behind."
+      "text": "Favorite? (She laughed and then sighed) They were too ashamed to come, so they stayed behind."
     },
     {
       "speaker": "Ayọ̀",
@@ -6055,7 +6130,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": "looking at him dubiously",
-      "text": "and why would you want to do that?"
+      "text": "And why would you want to do that?"
     },
     {
       "speaker": "Ayọ̀",
@@ -6063,12 +6138,12 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "No matter what, they are my in-laws after all. Enough about them; let me go and thank some of the guests while you recover your energy."
     },
     {
-      "action": "He proceeded to exchange pleasantries with his guests, thanking them for their presence and their gifts. The feast had already begun and the food was being served. In the midst of it, they heard a little commotion at the entrance; a procession of the Òtún, the Ilare and the Chiefs. The king had arrived on a horse; he was in his flowing agbada, and his cap veiled his face. The activity died down and the people in the compound kneeled and prostrated to show their respect and said “Kabiyeesi oo” in unison. He was ushered in to the feast, and his retinue were properly settled in. The king motioned to the Òtún to inform them of the purpose of the visit. The Òtún stepped out with the king’s Scepter in hand."
+      "action": "He proceeded to exchange pleasantries with his guests, thanking them for their presence and their gifts. The feast had already begun and the food was being served. In the midst of it, they heard a little commotion at the entrance; a procession of the Òtún, the Ilare and the Chiefs. The king had arrived on a horse; he was in his flowing agbada, and his cap veiled his face. The activity died down and the people in the compound kneeled and prostrated to show their respect and said “Kabiyesi ooo” in unison. He was ushered into the feast, and his retinue were properly settled in. The king motioned to the Òtún to inform them of the purpose of the visit. The Òtún stepped out with the king’s scepter in hand."
     },
     {
       "speaker": "Òtún",
       "stage": null,
-      "text": "To Ayọ̀, the one who made this scepter, the doors of my palace, the columns, the Opas, the Ijokos and other items that have brought me joy and respect to my crown whenever other leaders visit. Your works and that of your grandfather have filled every corner of this village withe beauty, and I want to say thank you; I couldn’t express thanks to your grandfather before he joined the ancestors, but I will make it up to his kin. These are my gifts for you."
+      "text": "To Ayọ̀, the one who made this scepter, the doors of my palace, the columns, the Opas, the Ijokos and other items that have brought me joy and respect to my crown whenever other leaders visit. Your works and that of your grandfather have filled every corner of this village with beauty, and I want to say thank you; I couldn’t express thanks to your grandfather before he joined the ancestors, but I will make it up to his kin. These are my gifts for you."
     },
     {
       "action": "The Òtún motioned to the Ilare who brought in donkeys with items and produce into the compound."
@@ -6084,35 +6159,35 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "Thank you very much, Kabiyesi, for the honor you have bestowed to my family. I will remember this for as long as I live. May your reign be long and peaceful."
+      "text": "Thank you very much, Kabiyesi, for the honor you have bestowed upon my family. I will remember this for as long as I live. May your reign be long and peaceful."
     },
     {
       "action": "He prostrated and returned to Mọ́rẹ́nikẹ́’s side as the guests cheered."
     },
     {
-      "speaker": "Chief Ogunleye",
+      "speaker": "Chief Ògúnléyẹ̀",
       "stage": null,
       "text": "I see our meeting paid off."
     },
     {
       "speaker": "Chief Gbémi",
       "stage": null,
-      "text": "we had to do something for the lad."
+      "text": "We had to do something for the lad."
     },
     {
       "speaker": "Ìyálóde Àbẹ̀kẹ́",
       "stage": null,
-      "text": "yeah, the stools had been so uncomfortable to sit on lately."
+      "text": "Yeah, the stools had been so uncomfortable to sit on lately."
     },
     {
       "speaker": "Ìyálóde Àjíkẹ́",
       "stage": null,
-      "text": "is it the stool or your conscience?"
+      "text": "Is it the stool or your conscience?"
     },
     {
       "speaker": "Ìyálóde Àbẹ̀kẹ́",
       "stage": null,
-      "text": "you know what I am talking about."
+      "text": "You know what I am talking about."
     },
     {
       "speaker": "Chief Afọlábí",
@@ -6122,20 +6197,20 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Chief Adédìran",
       "stage": null,
-      "text": "yes, my son-in-law deserves only the best (shaking his staff)."
+      "text": "Yes, my son-in-law deserves only the best (shaking his staff)."
     },
     {
       "speaker": "Ìyálóde Àjíkẹ́",
-      "stage": null,
-      "text": "rolling her eyes. There he goes again."
+      "stage": "rolling her eyes",
+      "text": "There he goes again."
     },
     {
-      "action": "The king stayed for a bit, breaking kola with the family, and then he returned to the Palace with his retinue. The festivities winded down, and the couple bid the guests farewell; after a few moments, they were left alone; the sun was just setting."
+      "action": "The king stayed for a bit, breaking kola with the family, and then he returned to the palace with his retinue. The festivities wound down, and the couple bid the guests farewell; after a few moments, they were left alone; the sun was just setting."
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "you must be tired, let’s go in; I have already asked the attendants to bring us dinner."
+      "text": "You must be tired, let’s go in; I have already asked the attendants to bring us dinner."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
@@ -6165,7 +6240,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "There won’t be need any need for that. It can’t satisfy this hunger that i have had for a while now, but I happen to know what will."
+      "text": "There won’t be any need for that. It can’t satisfy this hunger that I have had for a while now, but I happen to know what will."
     },
     {
       "action": "Ayọ̀ swept her off her feet, carrying her into his abode; Mọ́rẹ́nikẹ́ squirmed, but couldn’t escape his grasp. She struck his chest playfully, covering her face shyly."
@@ -6178,7 +6253,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "haha, it’s almost healed; the pain is absolutely worth it. As for the people, I have already dismissed them; even if they are here, what can they do; you are all mine!"
+      "text": "Haha, it’s almost healed; the pain is absolutely worth it. As for the people, I have already dismissed them; even if they are here, what can they do; you are all mine!"
     },
     {
       "action": "Dinner was served a few minutes later, and a few moments later the second feast began."
@@ -6187,7 +6262,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "divider": true
     },
     {
-      "action": "A month had passed and Ayọ̀’s wound had completely healed. The sun was high up in the sky, and Ayọ̀ had just concluded his carving of two door leaves. He had to replace the current one before Mọ́rẹ́nikẹ́ arrived from her market run. He got to work immediately, ensuring that they were properly placed in their hinges. He carried the old one into his workshop; it was one of his favorite pieces, but the era it marked was long over. As he was tidying up, he heard Mọ́rẹ́nikẹ́’s happy squeal. He smiled to himself; the cat’s out of the bag. He traced is way back to the threshold were he found Mọ́rẹ́nikẹ́ rubbing her hands over the panels, examining every detail. The door in place, each had four panels, chronicling the wedding. He approached her, hugging her from behind."
+      "action": "A month had passed and Ayọ̀’s wound had completely healed. The sun was high up in the sky, and Ayọ̀ had just concluded his carving of two door leaves. He had to replace the current one before Mọ́rẹ́nikẹ́ arrived from her market run. He got to work immediately, ensuring that they were properly placed in their hinges. He carried the old one into his workshop; it was one of his favorite pieces, but the era it marked was long over. As he was tidying up, he heard Mọ́rẹ́nikẹ́’s happy squeal. He smiled to himself; the cat’s out of the bag. He traced his way back to the threshold where he found Mọ́rẹ́nikẹ́ rubbing her hands over the panels, examining every detail. The door was in place, and each leaf had four panels chronicling the wedding. He approached her, hugging her from behind."
     },
     {
       "speaker": "Ayọ̀",
@@ -6197,22 +6272,22 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "this is really wonderful, Oko mi. when did you start this? You are being sneaky again."
+      "text": "This is really wonderful, Oko mi. When did you start this? You are being sneaky again."
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "I wanted to surprise you, but i still ended up missing your face when you first saw it, so unfair."
+      "text": "I wanted to surprise you, but I still ended up missing your face when you first saw it, so unfair."
     },
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": null,
-      "text": "I mean, i could go back and reenact my first impression."
+      "text": "I mean, I could go back and reenact my first impression."
     },
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "what’s the fun in that, never mind (pulling her closely)."
+      "text": "What’s the fun in that, never mind (pulling her closely)."
     },
     {
       "speaker": "Ayọ̀",
@@ -6222,7 +6297,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Mọ́rẹ́nikẹ́",
       "stage": "enjoying his embrace",
-      "text": "you have started again, Oko mi. so what made you carve this?"
+      "text": "You have started again, Oko mi. So what made you carve this?"
     },
     {
       "speaker": "Ayọ̀",
@@ -6247,24 +6322,24 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ayọ̀",
       "stage": null,
-      "text": "oh, food can wait, Aya mi."
+      "text": "Oh, food can wait, Aya mi."
     },
     {
-      "action": "Before she could utter another sentence, Ayọ̀ scooped her off her feet, entering into the door. He had another surprise for her to experience; the bed he had made from what remained of the wood."
+      "action": "Before she could utter another sentence, Ayọ̀ scooped her off her feet, entering through the door. He had another surprise for her to experience; the bed he had made from what remained of the wood."
     },
     {
       "divider": true
     },
     {
-      "action": "The rain had just abated, and the chiefs were enjoying the cool breeze; they had gathered for an informal meeting once again. The location was the same, but the people had changed a lot; the white hair on their hair had multiplied as well as the creases on their face. But none of that dampened the mood; they were talking about the village affairs when Ayọ̀ was brought up in the conversation."
+      "action": "The rain had just abated, and the chiefs were enjoying the cool breeze; they had gathered for an informal meeting once again. The location was the same, but the people had changed a lot; the white hair on their heads had multiplied as well as the creases on their faces. But none of that dampened the mood; they were talking about the village affairs when Ayọ̀ was brought up in the conversation."
     },
     {
-      "speaker": "Chief Ogunleye",
+      "speaker": "Chief Ògúnléyẹ̀",
       "stage": null,
-      "text": "I visited the Ilaro village and you wouldn’t believe what happened... <em class=\"ao-script-stage\">(he waited till he had their undivided attention)</em> I saw a palace door that looked very much like the one we had in the palace; I knew at once that it was Ayọ̀’s work, and i confirmed it from one of the chiefs."
+      "text": "I visited the Ilaro village and you wouldn’t believe what happened... <em class=\"ao-script-stage\">(he waited till he had their undivided attention)</em> I saw a palace door that looked very much like the one we had in the palace; I knew at once that it was Ayọ̀’s work, and I confirmed it from one of the chiefs."
     },
     {
-      "speaker": "Chief Ogunleye",
+      "speaker": "Chief Afọlábí",
       "stage": null,
       "text": "Haha, that is wonderful; that young man has been doing a lot lately."
     },
@@ -6279,7 +6354,7 @@ window.aoMountChapterComments=function(chapter,reader){
     {
       "speaker": "Ìyálóde Àjíkẹ́",
       "stage": null,
-      "text": "Àbẹ̀kẹ́, why are you still hounding me? I thought we have moved past that. I am happy he is making progress; moreover, didn’t I accompany you to persuade the king?"
+      "text": "Àbẹ̀kẹ́, why are you still hounding me? I thought we had moved past that. I am happy he is making progress; moreover, didn’t I accompany you to persuade the king?"
     },
     {
       "speaker": "Ìyálóde Àbẹ̀kẹ́",
@@ -6292,7 +6367,7 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "I also heard that the other kings have been fighting to get him to visit their village; I think he is going to be busy for quite a while."
     },
     {
-      "speaker": "Chief Ogunleye",
+      "speaker": "Chief Ògúnléyẹ̀",
       "stage": null,
       "text": "I know, right? It is very difficult to get a hold of Ayọ̀ these days, and I need to make a staff soon <em class=\"ao-script-stage\">(turning to Chief Adédìran)</em>, can you help me out, especially with the pricing?"
     },
@@ -6302,34 +6377,34 @@ window.aoMountChapterComments=function(chapter,reader){
       "text": "I will help you reach out to him; as for the price, that will be up to him."
     },
     {
-      "speaker": "Chief Ogunleye",
+      "speaker": "Chief Ògúnléyẹ̀",
       "stage": null,
       "text": "That’s fair enough."
     },
     {
       "speaker": "Ìyálóde Àbẹ̀kẹ́",
-      "stage": "staring at àbẹ̀kẹ́",
+      "stage": "staring at Àjíkẹ́",
       "text": "I see you are wearing the latest Adire from Mọ́rẹ́nikẹ́; I have been seeing her new line around lately."
     },
     {
       "speaker": "Ìyálóde Àjíkẹ́",
       "stage": null,
-      "text": "I see you are keeping up with the trend; this new pattern is now very popular across the neighboring villages. Mọ́rẹ́nikẹ́ usually accompanies Ayọ̀ on his trips and take advantage of that to sell her fabrics there. This pattern, in particular, was loved by the royals there, and they won’t stop talking about it."
+      "text": "I see you are keeping up with the trend; this new pattern is now very popular across the neighboring villages. Mọ́rẹ́nikẹ́ usually accompanies Ayọ̀ on his trips and takes advantage of that to sell her fabrics there. This pattern, in particular, was loved by the royals there, and they won’t stop talking about it."
     },
     {
       "speaker": "Chief Afọlábí",
       "stage": null,
-      "text": "My wife won’t stop talking about it as well, but it is so hard to get these days; Adedeiran, surely you can put in a good word to your Niece, right?"
+      "text": "My wife won’t stop talking about it too, but it is so hard to get these days; Adédìran, surely you can put in a good word with your niece, right?"
     },
     {
       "speaker": "Chief Adédìran",
       "stage": null,
-      "text": "ho ho, you are not the first one to ask for that favor, but don’t worry; we are comrades after all. I will have a word with her."
+      "text": "Ho ho, you are not the first one to ask for that favor, but don’t worry; we are comrades after all. I will have a word with her."
     },
     {
       "speaker": "Chief Adédìran",
       "stage": "staring at the remaining chiefs",
-      "text": "anyone else want to make a request? I’m feeling quite accommodating today."
+      "text": "Anyone else want to make a request? I’m feeling quite accommodating today."
     },
     {
       "speaker": "Ìyálóde Àbẹ̀kẹ́",
@@ -6540,6 +6615,7 @@ window.aoMountChapterComments=function(chapter,reader){
     titleEl.textContent = s.title;
     body.innerHTML = id === 'ch5' && !chapterFiveIsLive() && !chapterFivePreview ? chapterFiveComingSoon() : (hideCh67 ? chapterSixSevenComingSoon(s) : buildScriptHTML(s));
     body.scrollTop = 0;
+    updateLearnMore(id);
     if (!hideCh67 && !s.comingSoon && (id !== 'ch5' || chapterFiveIsLive() || chapterFivePreview)) window.aoMountChapterComments(id, body);
     renderChapterNavigation(id);
   }
@@ -6574,24 +6650,127 @@ window.aoMountChapterComments=function(chapter,reader){
   prevBtn.addEventListener('click', function() { moveChapter(-1); });
   nextBtn.addEventListener('click', function() { moveChapter(1); });
 
+  // ── Full-screen reader: tap the page to show or hide the menu and chapter bar ──
+  var learnLink = document.getElementById('scriptLearnMore');
+  var fullscreenBtn = document.getElementById('scriptFullscreen');
+  var readerHint = document.getElementById('scriptReaderHint');
+  var readerUiOn = false;
+  var readerHintShown = false;
+  var readerHintTimer = null;
+  var readerAnchorTop = 0;
+
+  function closeReaderMenus() {
+    chapterMenu.hidden = true;
+    chapterToggle.setAttribute('aria-expanded', 'false');
+    if (shareMenu) shareMenu.hidden = true;
+    if (shareBtn) shareBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function setReaderUI(on) {
+    readerUiOn = !!on;
+    panel.classList.toggle('sm-ui-on', readerUiOn);
+    if (!readerUiOn) closeReaderMenus();
+    readerAnchorTop = body.scrollTop;
+    if (readerHint) readerHint.classList.remove('sm-show');
+  }
+
+  function showReaderHint() {
+    if (readerHintShown || !readerHint) return;
+    readerHintShown = true;
+    readerHint.classList.add('sm-show');
+    clearTimeout(readerHintTimer);
+    readerHintTimer = setTimeout(function() { readerHint.classList.remove('sm-show'); }, 3200);
+  }
+
+  body.addEventListener('click', function(event) {
+    if (event.target.closest('a, button, input, textarea, select, label, summary, [contenteditable="true"], #chapterComments')) return;
+    var picked = window.getSelection ? String(window.getSelection()) : '';
+    if (picked.length > 0) return;
+    if (!chapterMenu.hidden || (shareMenu && !shareMenu.hidden)) { closeReaderMenus(); return; }
+    setReaderUI(!readerUiOn);
+  });
+
+  body.addEventListener('scroll', function() {
+    if (!readerUiOn) return;
+    var top = body.scrollTop;
+    if (top < readerAnchorTop) readerAnchorTop = top;
+    if (top - readerAnchorTop > 80 && chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) setReaderUI(false);
+  }, { passive: true });
+
+  modal.addEventListener('keydown', function(event) {
+    if (event.key === 'Tab' && !readerUiOn) setReaderUI(true);
+  });
+
+  // Browser full screen (not available on iPhone Safari, so the button stays hidden there).
+  var fsRoot = document.documentElement;
+  if (fullscreenBtn && (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen)) fullscreenBtn.hidden = false;
+  function exitReaderFullscreen() {
+    var active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!active) return;
+    var exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) { var r = exit.call(document); if (r && r.catch) r.catch(function() {}); }
+  }
+  if (fullscreenBtn) fullscreenBtn.addEventListener('click', function() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) { exitReaderFullscreen(); return; }
+    var req = modal.requestFullscreen || modal.webkitRequestFullscreen;
+    if (req) { var r = req.call(modal); if (r && r.catch) r.catch(function() {}); }
+  });
+
+  // "Learn more about this chapter" jumps to that chapter's card (paintings and sculptures).
+  function learnTarget(id) {
+    var card = document.querySelector('#schedule [data-release-card="' + id + '"]');
+    if (!card) return null;
+    if (!card.id) card.id = 'release-' + id;
+    var controls = card.getAttribute('aria-controls');
+    if (!controls || controls === 'scriptModal' || !document.getElementById(controls)) return null;
+    return card.id;
+  }
+
+  function updateLearnMore(id) {
+    var target = learnTarget(id);
+    if (learnLink) learnLink.hidden = !target;
+    var old = body.querySelector('.sm-learn-end');
+    if (old) old.remove();
+    if (!target) return;
+    var box = document.createElement('div');
+    box.className = 'sm-learn-end';
+    box.innerHTML = '<p>Want to see the art behind this chapter?</p><button type="button" class="sm-learn-btn" data-learn-more>Learn more about this chapter</button>';
+    body.appendChild(box);
+  }
+
+  modal.addEventListener('click', function(event) {
+    if (!event.target.closest('[data-learn-more]')) return;
+    event.preventDefault();
+    var target = learnTarget(currentId);
+    if (!target) return;
+    closeModal();
+    history.replaceState(null, '', location.pathname + location.search);
+    location.hash = target;
+  });
+
   function openModal(id, updateUrl) {
     loadScript(id || scripts[0].id);
     if (updateUrl) setScriptHash(id || scripts[0].id);
     modal.style.display = 'flex';
     requestAnimationFrame(function() { modal.classList.add('sm-open'); });
     document.body.style.overflow = 'hidden';
-    closeBtn.focus();
+    setReaderUI(false);
+    body.setAttribute('tabindex', '-1');
+    body.focus({ preventScroll: true });
+    showReaderHint();
   }
 
   function closeModal() {
     chapterFivePreview = false;
     chapterSixSevenPreview = false;
+    setReaderUI(false);
+    exitReaderFullscreen();
     if (shareMenu) shareMenu.hidden = true;
     if (shareBtn) shareBtn.setAttribute('aria-expanded', 'false');
     modal.classList.remove('sm-open');
     modal.style.display = 'none';
     document.body.style.overflow = '';
-    if (location.hash === '#scripts' || location.hash.indexOf('#script-') === 0) {
+    if (location.hash === '#scripts' || location.hash.indexOf('#script-') === 0 || location.hash.toLowerCase() === '#patron-preview') {
       history.replaceState(null, '', location.pathname + location.search);
     }
   }
@@ -6605,6 +6784,11 @@ window.aoMountChapterComments=function(chapter,reader){
     if (hash === '#script-ch5') openModal('ch5', false);
     if (hash === '#script-ch6') openModal('ch6', false);
     if (hash === '#script-ch7') openModal('ch7', false);
+    // Private patron link: opens Chapters 6 & 7 as a preview before release.
+    if (hash === '#patron-preview') {
+      chapterSixSevenPreview = true;
+      openModal('ch6', false);
+    }
   }
 
   // ── Wire up all Read Script buttons ──
