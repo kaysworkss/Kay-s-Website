@@ -497,27 +497,33 @@
   /* Book: closed cover flips open. Gavel: raised, then strikes the block. Same 4.2s beat as the puzzle piece,
      played left to right (book, then gavel, then puzzle piece). */
   .ao-book-shift, .ao-book-left, .ao-gavel-swing, .ao-gavel-block { transform-box: view-box; }
-  .ao-book-icon  { animation: aoBookPop 4.2s ease-in-out infinite; }
+  .ao-book-icon  { animation: aoBookArrive 4.2s ease-in-out infinite; }
   .ao-book-shift { animation: aoBookShift 4.2s ease-in-out infinite; }
   .ao-book-left  { transform-origin: 12px 12px; animation: aoBookFlip 4.2s ease-in-out infinite; }
   .ao-gavel-swing { transform-origin: 4px 5px; animation: aoGavelStrike 4.2s ease-in-out 0.4s infinite backwards; }
-  .ao-gavel-block { transform-origin: 15.7px 20.6px; opacity: 0.9; animation: aoGavelBlock 4.2s ease-in-out 0.4s infinite backwards; }
+  .ao-gavel-block { transform-origin: 15.75px 20.6px; opacity: 0.9; animation: aoGavelBlock 4.2s ease-in-out 0.4s infinite backwards; }
   .ao-story-cta:hover .ao-book-icon, .ao-story-cta:hover .ao-book-shift, .ao-story-cta:hover .ao-book-left,
   .ao-auction-cta:hover .ao-gavel-swing, .ao-auction-cta:hover .ao-gavel-block { animation-duration: 1.6s; }
-  @keyframes aoBookPop   { 0%, 62% { transform: scale(1); } 70% { transform: scale(1.2); } 78%, 100% { transform: scale(1); } }
+  @keyframes aoBookArrive {
+    0%, 60% { transform: translate(-9px, -7px) rotate(-30deg); opacity: 0.4; }
+    70% { transform: translate(0, 0) rotate(0) scale(1.2); opacity: 1; }
+    78%, 92% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
+    100% { transform: translate(-9px, -7px) rotate(-30deg); opacity: 0.4; }
+  }
   @keyframes aoBookShift { 0%, 58% { transform: translateX(-3.8px); } 70%, 92% { transform: translateX(0); } 100% { transform: translateX(-3.8px); } }
   @keyframes aoBookFlip  { 0%, 58% { transform: scaleX(-1); } 70%, 92% { transform: scaleX(1); } 100% { transform: scaleX(-1); } }
   @keyframes aoGavelStrike {
-    0%, 58% { transform: rotate(-38deg); }
-    68% { transform: rotate(2deg); }
-    72%, 92% { transform: rotate(0deg); }
-    100% { transform: rotate(-38deg); }
+    0%, 58% { transform: rotate(-58deg) scale(0.5); opacity: 0.35; }
+    66% { transform: rotate(1.5deg) scale(1.03); opacity: 1; }
+    72%, 92% { transform: rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: rotate(-58deg) scale(0.5); opacity: 0.35; }
   }
   @keyframes aoGavelBlock {
-    0%, 62% { opacity: 0.55; transform: scaleY(1); }
-    68% { opacity: 1; transform: scaleY(0.8); }
-    76%, 92% { opacity: 0.9; transform: scaleY(1); }
-    100% { opacity: 0.55; transform: scaleY(1); }
+    0%, 52% { opacity: 0.5; transform: scaleX(0.18) scaleY(0.45); }
+    66% { opacity: 1; transform: scaleX(1) scaleY(1); }
+    69% { opacity: 1; transform: scaleX(1.04) scaleY(0.7); }
+    76%, 92% { opacity: 0.9; transform: scaleX(1) scaleY(1); }
+    100% { opacity: 0.5; transform: scaleX(0.18) scaleY(0.45); }
   }
   @media (prefers-reduced-motion: reduce) { .ao-cta-icon, .ao-book-shift, .ao-book-left, .ao-gavel-swing, .ao-gavel-block { animation: none !important; } }
   body.light .ao-puzzle-btn {
@@ -611,6 +617,33 @@
     transition: border-color 0.2s, background 0.2s;
   }
   .ao-chapter-card:hover { background: var(--surface-hover); border-color: rgba(196,132,90,0.3); }
+  /* Peek-a-boo: the chapter's artwork nudges out from the card edge as a hint of what's inside */
+  .ao-has-peek { position: relative; overflow: hidden; isolation: isolate; }
+  .ao-has-peek::before {
+    content: ''; position: absolute; top: 0; right: 0; bottom: 0; z-index: -1;
+    width: min(46%, 280px);
+    background: var(--peek-img) center / cover no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 65%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 65%);
+    opacity: 0; transform: translateX(60%); pointer-events: none;
+    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+  }
+  @media (hover: hover) {
+    .ao-has-peek:hover::before, .ao-has-peek:focus-visible::before { opacity: 0.5; transform: translateX(6%); }
+  }
+  .ao-has-peek[aria-expanded="true"]::before { opacity: 0 !important; }
+  .ao-has-peek.ao-peek-now::before { animation: aoPeek 2.6s ease-in-out; }
+  @keyframes aoPeek {
+    0%   { transform: translateX(60%); opacity: 0; }
+    22%  { transform: translateX(6%);  opacity: 0.5; }
+    38%  { transform: translateX(34%); opacity: 0.28; }
+    58%  { transform: translateX(6%);  opacity: 0.5; }
+    100% { transform: translateX(60%); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ao-has-peek::before { transition: opacity 0.3s ease; }
+    .ao-has-peek:hover::before, .ao-has-peek:focus-visible::before { transform: none; }
+  }
   .ao-chapter-card:target, .ao-precursor-row:target, .ao-post-row:target {
     border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,153,58,0.16);
   }
@@ -1073,9 +1106,12 @@
   .sm-chapter-end-nav { display:grid; grid-template-columns:1fr 1fr; gap:.85rem; margin:2.8rem 0 1.2rem; padding-top:1.35rem; border-top:1px solid rgba(201,153,58,.24); }
   .sm-chapter-end-nav button { min-height:48px; padding:.7rem 1rem; border:1px solid rgba(201,153,58,.42); border-radius:4px; background:rgba(201,153,58,.07); color:var(--gold); font-family:'Cinzel',serif; font-size:.66rem; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; transition:background .2s,border-color .2s,transform .2s; }
   .sm-chapter-end-nav button:last-child { background:linear-gradient(145deg,#e3bf6b,#b67a2f); color:#211207; border-color:#d4aa51; font-weight:700; }
-  .sm-chapter-end-nav button:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--gold); background:rgba(201,153,58,.14); }
+  .sm-chapter-end-nav button:hover:not(:disabled) { border-color:var(--gold); background:rgba(201,153,58,.14); }
   .sm-chapter-end-nav button:last-child:hover:not(:disabled) { background:linear-gradient(145deg,#f0d68c,#c58b3e); }
   .sm-chapter-end-nav button:disabled { opacity:.3; cursor:not-allowed; }
+  /* Prev/Next live only at the end of the story; the sliding bar keeps just the chapter picker */
+  #scriptPrevChapter, #scriptNextChapter { display: none !important; }
+  .sm-reader-nav { grid-template-columns: 1fr; justify-items: center; }
   @media(max-width:520px) { .sm-chapter-end-nav { gap:.55rem; } .sm-chapter-end-nav button { padding:.65rem .45rem; font-size:.57rem; letter-spacing:.07em; } }
   
   @media (max-width: 760px) {
@@ -6674,7 +6710,10 @@ window.aoMountChapterComments=function(chapter,reader){
     // Reveal the chapter title and chapter picker briefly whenever a chapter opens.
     setReaderUI(true);
     clearTimeout(readerUiTimer);
-    readerUiTimer = setTimeout(function() { setReaderUI(false); }, 2600);
+    readerUiTimer = setTimeout(function() {
+      readerUiTimer = null;
+      if (chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) { setReaderUI(false); showReaderHint(); }
+    }, 2600);
   }
 
   function moveChapter(direction) {
@@ -6753,7 +6792,8 @@ window.aoMountChapterComments=function(chapter,reader){
     if (!readerUiOn) return;
     var top = body.scrollTop;
     if (top < readerAnchorTop) readerAnchorTop = top;
-    if (top - readerAnchorTop > 80 && chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) setReaderUI(false);
+    var hideAfter = readerUiTimer ? 12 : 80; // while the opening flash is showing, the first scroll hides it
+    if (top - readerAnchorTop > hideAfter && chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) setReaderUI(false);
   }, { passive: true });
 
   modal.addEventListener('keydown', function(event) {
@@ -6813,10 +6853,8 @@ window.aoMountChapterComments=function(chapter,reader){
     modal.style.display = 'flex';
     requestAnimationFrame(function() { modal.classList.add('sm-open'); });
     document.body.style.overflow = 'hidden';
-    setReaderUI(false);
     body.setAttribute('tabindex', '-1');
     body.focus({ preventScroll: true });
-    showReaderHint();
   }
 
   function closeModal() {
@@ -7126,5 +7164,39 @@ window.aoMountChapterComments=function(chapter,reader){
 })();
 </script>
 
+<script>
+// Release schedule: cards hint at their artwork. Desktop peeks on hover (CSS); touch screens peek as a card scrolls through the middle of the screen.
+(function () {
+  var cards = document.querySelectorAll('#schedule [data-release-card]');
+  var canHover = !window.matchMedia || window.matchMedia('(hover: hover)').matches;
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var peekCards = [];
+  Array.prototype.forEach.call(cards, function (card) {
+    var controls = card.getAttribute('aria-controls');
+    var panel = controls && controls !== 'scriptModal' ? document.getElementById(controls) : null;
+    var img = panel && panel.querySelector('img[src]');
+    var src = img && img.getAttribute('src');
+    if (!src) return;
+    try { card.style.setProperty('--peek-img', 'url("' + new URL(src, document.baseURI).href + '")'); } catch (e) { return; }
+    card.classList.add('ao-has-peek');
+    peekCards.push(card);
+  });
+  if (canHover || reduceMotion || !('IntersectionObserver' in window) || !peekCards.length) return;
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var card = entry.target;
+      if (!entry.isIntersecting || card.classList.contains('ao-peek-now')) return;
+      if (card.getAttribute('aria-expanded') === 'true') return;
+      card.classList.add('ao-peek-now');
+    });
+  }, { rootMargin: '-38% 0px -38% 0px', threshold: 0 });
+  peekCards.forEach(function (card) {
+    card.addEventListener('animationend', function (event) {
+      if (event.animationName === 'aoPeek') card.classList.remove('ao-peek-now');
+    });
+    observer.observe(card);
+  });
+})();
+</script>
 </body>
 </html>
