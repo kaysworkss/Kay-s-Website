@@ -2897,7 +2897,25 @@ function _positiveNumber(value) {
 // A cross-chain pair has one USD anchor, even though the admin stores the
 // value on an individual slot. Resolve it from either half so a refresh or a
 // chain redirect cannot make the configured price disappear.
+// A cap is { eth } or { usd }. The ETH field wins when both are filled.
+function _capSpec(slot, usdField) {
+  const eth = _positiveNumber(slot?.[usdField.replace("UsdHardCap", "EthHardCap").replace("usdHardCap", "ethHardCap")]);
+  if (eth) return { eth };
+  const usd = _positiveNumber(slot?.[usdField]);
+  return usd ? { usd } : null;
+}
+// USD value of a cap. ETH caps are converted at the current rate on every read.
+function _capUsd(spec) {
+  if (!spec) return null;
+  if (spec.usd) return spec.usd;
+  const rate = _ethUsd();
+  return rate ? spec.eth * rate : null;
+}
 function _usdHardCapForPair(pairKey, preferredSlot, phase = null) {
+  return _capUsd(_hardCapSpecForPair(pairKey, preferredSlot, phase));
+}
+
+function _hardCapSpecForPair(pairKey, preferredSlot, phase = null) {
   const candidates = [preferredSlot, ..._auctions.filter(slot => _pairKeyForSlot(slot) === pairKey)];
   const phaseField = phase === "public"
     ? "publicUsdHardCap"
@@ -2906,19 +2924,19 @@ function _usdHardCapForPair(pairKey, preferredSlot, phase = null) {
       : null;
   if (phaseField) {
     for (const candidate of candidates) {
-      const cap = _positiveNumber(candidate?.[phaseField]);
+      const cap = _capSpec(candidate, phaseField);
       if (cap) return cap;
     }
   }
   for (const candidate of candidates) {
-    const cap = _positiveNumber(candidate?.usdHardCap);
+    const cap = _capSpec(candidate, "usdHardCap");
     if (cap) return cap;
   }
   if (!phaseField) {
     for (const candidate of candidates) {
-      const holderCap = _positiveNumber(candidate?.holderUsdHardCap);
+      const holderCap = _capSpec(candidate, "holderUsdHardCap");
       if (holderCap) return holderCap;
-      const publicCap = _positiveNumber(candidate?.publicUsdHardCap);
+      const publicCap = _capSpec(candidate, "publicUsdHardCap");
       if (publicCap) return publicCap;
     }
   }
@@ -2928,13 +2946,13 @@ function _usdHardCapForPair(pairKey, preferredSlot, phase = null) {
 function _setCrossChainPhase(phase) {
   window._ccPhase = phase === "public" ? "public" : phase === "holder" ? "holder" : null;
   if (_ccPairKey) {
-    window._ccUsdHardCap = _usdHardCapForPair(_ccPairKey, _activeCfg(), window._ccPhase);
+    window._ccHardCap = _hardCapSpecForPair(_ccPairKey, _activeCfg(), window._ccPhase);
   }
-  return window._ccUsdHardCap || null;
+  return _activeUsdHardCap();
 }
 
 function _activeUsdHardCap() {
-  return _positiveNumber(window._ccUsdHardCap);
+  return _capUsd(window._ccHardCap);
 }
 
 function _marketplaceAuctionId(slot) {
@@ -5102,8 +5120,8 @@ function _pairCardPrice(slot, phase) {
   const live = _pairLiveBid(pk);
   if (live) return { text: live.text, note: "Current bid", chain: live.chain };
   const key = phase === "patron" ? "holder" : phase === "open" ? "public" : null;
-  const cap = _usdHardCapForPair(pk, slot, key);
-  return cap ? { text: _fmtUsd(cap), note: "Starting at", chain: null } : null;
+  const cap = _hardCapSpecForPair(pk, slot, key);
+  return cap ? { text: cap.eth ? cap.eth + " ETH" : _fmtUsd(cap.usd), note: "Starting at", chain: null } : null;
 }
 function _applyPairPrice(idx, slot, phase) {
   const pc = _pairCardPrice(slot, phase);
@@ -5360,19 +5378,19 @@ function _setupCrossChainForSlot(slot, keepClaim = false) {
   // keep the claim/phase/reserve state we already have, and just resume polling.
   if (keepClaim && ccKey) {
     _ccPairKey = ccKey;
-    window._ccUsdHardCap = _usdHardCapForPair(ccKey, slot, window._ccPhase) || window._ccUsdHardCap || null;
+    window._ccHardCap = _hardCapSpecForPair(ccKey, slot, window._ccPhase) || window._ccHardCap || null;
     _renderCcBanner();
     _ccStartPolling(ccKey);
     return;
   }
-  window._ccUsdHardCap = null;
+  window._ccHardCap = null;
   window._ccEthReserveWei = null;
   window._ccPhase = null;
   window._ccChooserPricePending = false;
   _ccPairKey = null;
   if (!ccKey) return;
   _ccPairKey = ccKey;
-  window._ccUsdHardCap = _usdHardCapForPair(ccKey, slot);
+  window._ccHardCap = _hardCapSpecForPair(ccKey, slot);
   _ccShowChooser();
   // Poll immediately on load so refreshing collectors see current state right away.
   _ccStartPolling(ccKey);
@@ -7201,12 +7219,12 @@ function _fmtEthCeil4(wei) {
   return ethers.formatEther(up).replace(/\.?0+$/, "");
 }
 function _ethCeil4Str(eth) {                       // ETH float -> string, rounded up to 4 dp
-  return _fmtEthCeil4(BigInt(Math.ceil(eth * 1e18)));
+  return _fmtEthCeil4(BigInt(Math.round(eth * 1e9)) * 1000000000n);
 }
 function _ethBidFloorStr(capMinEth) {              // max(on-chain minimum, USD floor), rounded up
   let wei = minNextBid;
   if (capMinEth && isFinite(capMinEth) && capMinEth > 0) {
-    const capWei = BigInt(Math.ceil(capMinEth * 1e18));
+    const capWei = BigInt(Math.round(capMinEth * 1e9)) * 1000000000n;
     if (capWei > wei) wei = capWei;
   }
   return _fmtEthCeil4(wei);
@@ -10052,11 +10070,11 @@ function _whenPricesReady(timeoutMs = 4000) {
 }
 
 /** ETH side is USD-anchored (admin hard cap) but the price feed hasn't answered yet. */
-function _ethAnchorPending() { return !_pricesReady() && !!_activeUsdHardCap(); }
+function _ethAnchorPending() { return !_pricesReady() && !!window._ccHardCap; }
 
 /** XTZ side is USD-anchored (hard cap, or derived from the paired ETH reserve) but no price yet. */
 function _xtzAnchorPending(ethReserveWei) {
-  return !_pricesReady() && (!!_activeUsdHardCap() || ethReserveWei != null);
+  return !_pricesReady() && (!!window._ccHardCap || ethReserveWei != null);
 }
 
 /** Small label for spots that would otherwise show a number we can't compute yet. */

@@ -1178,17 +1178,26 @@ function _buildPieceForm(idx) {
     <div class="field">
       <label>USD hard cap <span style="font-family:'Crimson Pro',serif;font-style:italic;font-weight:400;letter-spacing:0;text-transform:none;font-size:0.85em;color:var(--text-muted)">cross-chain only</span></label>
       <input id="${_pieceFieldId(idx,'usdHardCap')}" type="number" min="0" step="1" placeholder="e.g. 500" value="${d.usdHardCap||''}"/>
+      <label style="margin-top:8px">ETH hard cap</label>
+      <input id="${_pieceFieldId(idx,'ethHardCap')}" type="number" min="0" step="any" placeholder="e.g. 0.2" value="${d.ethHardCap||''}"/>
+      <div class="field-hint">Fixed in ETH. Overrides the USD value above if both are filled.</div>
       <div class="field-hint">For phased auctions, use the holder/public caps below. This field remains the fallback if either phase is blank.</div>
     </div>
     <div class="row2">
       <div class="field">
         <label>Holder phase USD cap</label>
         <input id="${_pieceFieldId(idx,'holderUsdHardCap')}" type="number" min="0" step="1" placeholder="e.g. 220" value="${d.holderUsdHardCap||''}"/>
+      <label style="margin-top:8px">Holder phase ETH cap</label>
+      <input id="${_pieceFieldId(idx,'holderEthHardCap')}" type="number" min="0" step="any" placeholder="e.g. 0.08" value="${d.holderEthHardCap||''}"/>
+      <div class="field-hint">Fixed in ETH. Overrides the USD value above if both are filled.</div>
         <div class="field-hint">Token-holder reserve anchor before the auction opens to everyone.</div>
       </div>
       <div class="field">
         <label>Public phase USD cap</label>
         <input id="${_pieceFieldId(idx,'publicUsdHardCap')}" type="number" min="0" step="1" placeholder="e.g. 300" value="${d.publicUsdHardCap||''}"/>
+      <label style="margin-top:8px">Public phase ETH cap</label>
+      <input id="${_pieceFieldId(idx,'publicEthHardCap')}" type="number" min="0" step="any" placeholder="e.g. 0.12" value="${d.publicEthHardCap||''}"/>
+      <div class="field-hint">Fixed in ETH. Overrides the USD value above if both are filled.</div>
         <div class="field-hint">Public reserve anchor after the holder phase ends.</div>
       </div>
     </div>
@@ -1781,7 +1790,7 @@ document.addEventListener("keyup", (e) => {
 
 function _savePieceFormValuesRaw(idx) {
   if (idx < 0 || idx >= _pieces.length) return;
-  const fields = ["chain","contractAddr","marketplaceAddr","marketplaceAuctionId","tezosContractAddr","tezosAuctionId","tezosNetwork","tezosRpcUrl","crossChainPairKey","usdHardCap","holderUsdHardCap","publicUsdHardCap","category","setName","artTitle","artArtist","artAbout","artYear","artMedium","artImage","gateName","gateLink","chapterLink","chapterLinkLabel","launchDate","status","chatLocked","chatLockMsg","testOnly"];
+  const fields = ["chain","contractAddr","marketplaceAddr","marketplaceAuctionId","tezosContractAddr","tezosAuctionId","tezosNetwork","tezosRpcUrl","crossChainPairKey","usdHardCap","holderUsdHardCap","publicUsdHardCap","ethHardCap","holderEthHardCap","publicEthHardCap","category","setName","artTitle","artArtist","artAbout","artYear","artMedium","artImage","gateName","gateLink","chapterLink","chapterLinkLabel","launchDate","status","chatLocked","chatLockMsg","testOnly"];
   fields.forEach(f => {
     const el = document.getElementById(_pieceFieldId(idx, f));
     if (!el) return;
@@ -1789,7 +1798,7 @@ function _savePieceFormValuesRaw(idx) {
       _pieces[idx][f] = _rteSanitize(el.innerHTML || "").trim();
     } else if (f === "chatLocked" || f === "testOnly") {
       _pieces[idx][f] = el.value === "true";
-    } else if (f === "usdHardCap" || f === "holderUsdHardCap" || f === "publicUsdHardCap") {
+    } else if (/(Usd|Eth)HardCap$|^(usd|eth)HardCap$/.test(f)) {
       const v = parseFloat(el.value);
       _pieces[idx][f] = isFinite(v) && v > 0 ? v : null;
     } else {
@@ -1813,8 +1822,8 @@ function _onCategoryChange(idx) {
 // _pieces stays a flat list of auction slots, so the saved format is unchanged.
 // A pair is two slots with the same pair key — one Ethereum, one Tezos — and the
 // editor shows them as ONE card: shared details once, chain settings side by side.
-const _PAIR_SHARED = ["category","setName","artTitle","artArtist","artAbout","artYear","artMedium","artImage","gateName","gateLink","chapterLink","chapterLinkLabel","launchDate","chatLocked","chatLockMsg","usdHardCap","holderUsdHardCap","publicUsdHardCap"];
-const _PAIR_LABELS = { category:"Category", setName:"Set", artTitle:"Title", artArtist:"Artist", artAbout:"About text", artYear:"Year", artMedium:"Medium", artImage:"Image URL", gateName:"Gate token", gateLink:"Gate link", chapterLink:"Chapter link", chapterLinkLabel:"Chapter button text", launchDate:"Launch date", chatLocked:"Chat lock", chatLockMsg:"Chat lock message", usdHardCap:"USD hard cap", holderUsdHardCap:"Holder phase cap", publicUsdHardCap:"Public phase cap" };
+const _PAIR_SHARED = ["category","setName","artTitle","artArtist","artAbout","artYear","artMedium","artImage","gateName","gateLink","chapterLink","chapterLinkLabel","launchDate","chatLocked","chatLockMsg","usdHardCap","holderUsdHardCap","publicUsdHardCap","ethHardCap","holderEthHardCap","publicEthHardCap"];
+const _PAIR_LABELS = { category:"Category", setName:"Set", artTitle:"Title", artArtist:"Artist", artAbout:"About text", artYear:"Year", artMedium:"Medium", artImage:"Image URL", gateName:"Gate token", gateLink:"Gate link", chapterLink:"Chapter link", chapterLinkLabel:"Chapter button text", launchDate:"Launch date", chatLocked:"Chat lock", chatLockMsg:"Chat lock message", usdHardCap:"USD hard cap", holderUsdHardCap:"Holder phase cap", publicUsdHardCap:"Public phase cap", ethHardCap:"ETH hard cap", holderEthHardCap:"Holder phase ETH cap", publicEthHardCap:"Public phase ETH cap" };
 const _splitStatusKeys = new Set();   // pairs the admin chose to give a status per chain
 let _serverSnapshot = null;           // config exactly as loaded, for the backup button
 
@@ -1840,7 +1849,7 @@ function _groups() {
 function _primaryIdx(i) { const m = _pairMap(); return m.partnerOf[i] !== undefined ? m.partnerOf[i] : i; }
 
 function _pairNorm(f, v) {
-  if (f === "usdHardCap" || f === "holderUsdHardCap" || f === "publicUsdHardCap") { const n = parseFloat(v); return isFinite(n) && n > 0 ? String(n) : ""; }
+  if (/(Usd|Eth)HardCap$|^(usd|eth)HardCap$/.test(f)) { const n = parseFloat(v); return isFinite(n) && n > 0 ? String(n) : ""; }
   if (f === "chatLocked") return v ? "1" : "";
   if (f === "artAbout") return _rteSanitize(v || "").trim();
   return String(v == null ? "" : v).trim();
@@ -2235,6 +2244,9 @@ function populateForm(cfg) {
       usdHardCap:        cfg.usdHardCap        || null,
       holderUsdHardCap:  cfg.holderUsdHardCap  || null,
       publicUsdHardCap:  cfg.publicUsdHardCap  || null,
+      ethHardCap: cfg.ethHardCap || null,
+      holderEthHardCap: cfg.holderEthHardCap || null,
+      publicEthHardCap: cfg.publicEthHardCap || null,
       artTitle:     cfg.artTitle     || "",
       artArtist:    cfg.artArtist    || "",
       artAbout:     cfg.artAbout     || "",
@@ -2467,6 +2479,9 @@ async function saveConfig() {
     usdHardCap:        primary.usdHardCap        || null,
     holderUsdHardCap:  primary.holderUsdHardCap  || null,
     publicUsdHardCap:  primary.publicUsdHardCap  || null,
+    ethHardCap: primary.ethHardCap || null,
+    holderEthHardCap: primary.holderEthHardCap || null,
+    publicEthHardCap: primary.publicEthHardCap || null,
     artTitle:     primary.artTitle     || "",
     artArtist:    primary.artArtist    || "",
     artAbout:     primary.artAbout     || "",
@@ -2762,6 +2777,9 @@ function _buildPreviewPayload(forcePieceIdx) {
     usdHardCap:   primary.usdHardCap   || null,
     holderUsdHardCap: primary.holderUsdHardCap || null,
     publicUsdHardCap: primary.publicUsdHardCap || null,
+    ethHardCap: primary.ethHardCap || null,
+    holderEthHardCap: primary.holderEthHardCap || null,
+    publicEthHardCap: primary.publicEthHardCap || null,
     artTitle:    primary.artTitle  || "",
     artArtist:   primary.artArtist || "",
     artAbout:    primary.artAbout  || "",
