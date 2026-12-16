@@ -6567,12 +6567,17 @@ window.aoMountChapterComments=function(chapter,reader){
   var chapterFiveRelease = Date.parse('2026-10-14T09:00:00+01:00');
   var chapterFivePreview = false;
   var chapterSixSevenPreview = false;
+
+  // The patron-preview URL is a full-site reading mode: keep the normal page
+  // layout, but make every chapter available without opening the script reader.
+  var patronPreviewAccess = window.location.hash.toLowerCase() === '#patron-preview';
+
   var chapterSixSevenRelease = Date.parse('2026-12-18T09:00:00+01:00');
-  function chapterSixSevenIsLive() { return Date.now() >= chapterSixSevenRelease; }
+  function chapterSixSevenIsLive() { return patronPreviewAccess || Date.now() >= chapterSixSevenRelease; }
   function chapterSixSevenComingSoon(s) { return '<div style="text-align:center;padding:clamp(3rem,8vw,6rem) 1rem;"><p class="ao-script-kicker">' + s.kicker + '</p><h3 style="font-family:Cinzel,serif;color:var(--text);font-weight:400;">Coming soon</h3><p>Chapters 6 and 7 open on 18 December 2026 at 9:00 a.m. WAT.</p></div>'; }
   var previewKeys = '';
   var previewKeyTime = 0;
-  function chapterFiveIsLive() { return Date.now() >= chapterFiveRelease; }
+  function chapterFiveIsLive() { return patronPreviewAccess || Date.now() >= chapterFiveRelease; }
   function chapterFiveCountdown() {
     var seconds = Math.max(0, Math.ceil((chapterFiveRelease - Date.now()) / 1000));
     var days = Math.floor(seconds / 86400);
@@ -6900,11 +6905,8 @@ window.aoMountChapterComments=function(chapter,reader){
     if (hash === '#script-ch5') openModal('ch5', false);
     if (hash === '#script-ch6') openModal('ch6', false);
     if (hash === '#script-ch7') openModal('ch7', false);
-    // Private patron link: opens Chapters 6 & 7 as a preview before release.
-    if (hash === '#patron-preview') {
-      chapterSixSevenPreview = true;
-      openModal('ch6', false);
-    }
+    // #patron-preview intentionally leaves the visitor on the normal page.
+    // Its presence enables all chapter content through patronPreviewAccess above.
   }
 
   // ── Wire up all Read Script buttons ──
