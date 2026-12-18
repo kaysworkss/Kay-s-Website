@@ -975,6 +975,9 @@
     color: var(--text);
   }
   .ao-script-stage { font-style: italic; color: var(--text-soft); }
+  .ao-script-chapter-head { text-align: center; margin: 0 0 clamp(1.4rem, 4vw, 2.2rem); }
+  .ao-script-chapter-head .ao-script-kicker { font-size: 0.64rem; letter-spacing: 0.3em; margin-bottom: 0.8rem; }
+  .ao-script-chapter-title { font-family: 'Cinzel', serif; font-size: clamp(1.35rem, 5vw, 2rem); font-weight: 400; letter-spacing: 0.1em; line-height: 1.3; text-transform: uppercase; color: var(--text); margin: 0; }
   .ao-script-scene {
     margin: 2.5rem 0 1.1rem;
     padding: 0.85rem 1rem;
@@ -6514,7 +6517,9 @@ window.aoMountChapterComments=function(chapter,reader){
   // ── Build HTML from a script object ──
   function buildScriptHTML(s) {
     if (s.comingSoon) return '<div style="text-align:center;padding:clamp(3rem,8vw,6rem) 1rem;"><p class="ao-script-kicker">' + (s.comingKicker || 'The final chapter') + '</p><h3 style="font-family:Cinzel,serif;color:var(--text);font-weight:400;">' + (s.comingTitle || 'Final chapter coming in December') + '</h3></div>';
-    var html = s.sceneTitle ? '<h4 class="ao-script-scene">' + s.sceneTitle + '</h4>' : '';
+    // The chapter title is part of the text itself, so readers still know where they are once the header and chapter bar are hidden.
+    var html = '<header class="ao-script-chapter-head"><p class="ao-script-kicker">' + (s.kicker || '') + '</p><h3 class="ao-script-chapter-title">' + s.title + '</h3></header>';
+    if (s.sceneTitle) html += '<h4 class="ao-script-scene">' + s.sceneTitle + '</h4>';
     if (s.intro) html += '<p class="ao-script-intro">' + s.intro + '</p>';
     html += '<div class="ao-script-divider" aria-hidden="true"></div>';
     s.lines.forEach(function(l) {
