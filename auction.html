@@ -378,6 +378,9 @@ body {
   display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;
 }
 .cc-chooser.show { display: grid; }
+/* Once a bid is live the other chain is removed, leaving only the active chain */
+.cc-chooser.single-chain { grid-template-columns: 1fr; }
+.cc-choice.chain-gone { display: none !important; }
 .cc-open-banner {
   display: none; grid-column: 1 / -1; align-items: center; gap: 9px;
   padding: 10px 13px; border: 1px solid rgba(107,124,92,.45);
@@ -3560,6 +3563,8 @@ function _ccHandleReset(cancelledByUser = false) {
   const xtzChoice = document.getElementById("cc-xtz-choice");
   if (ethChoice) ethChoice.classList.remove("locked", "waiting");
   if (xtzChoice) xtzChoice.classList.remove("locked", "waiting");
+  _ccRestoreBothChains();
+  _ccJoinedLive = false;
   const ethBtn = document.querySelector("#cc-eth-choice .cc-choice-btn");
   const xtzBtn = document.querySelector("#cc-xtz-choice .cc-choice-btn");
   if (ethBtn) ethBtn.disabled = false;
@@ -3599,22 +3604,42 @@ function _ccStopNoBidCountdown() {
   if (btnBid) btnBid.classList.remove("show");
 }
 
-// Update the chooser lock state when another browser has claimed a chain.
+// A bid is live on `activeChain`: remove the other chain's card entirely so only the
+// active chain is left (no dimmed "locked" card).
 function _ccUpdateChooserLock(activeChain) {
   const ethChoice = document.getElementById("cc-eth-choice");
   const xtzChoice = document.getElementById("cc-xtz-choice");
-  const ethSub    = document.getElementById("cc-eth-lock-sub");
-  const xtzSub    = document.getElementById("cc-xtz-lock-sub");
+  const chooser   = document.getElementById("cc-chooser");
   if (!ethChoice || !xtzChoice) return;
-  if (activeChain === "eth") {
-    ethChoice.classList.remove("locked");
-    xtzChoice.classList.add("locked");
-    if (xtzSub) xtzSub.textContent = "Auction running on Ethereum";
-  } else {
-    xtzChoice.classList.remove("locked");
-    ethChoice.classList.add("locked");
-    if (ethSub) ethSub.textContent = "Auction running on Tezos";
-  }
+  const keep = activeChain === "eth" ? ethChoice : xtzChoice;
+  const gone = activeChain === "eth" ? xtzChoice : ethChoice;
+  keep.classList.remove("locked", "waiting", "chain-gone");
+  gone.classList.remove("locked", "waiting");
+  gone.classList.add("chain-gone");
+  if (chooser) chooser.classList.add("single-chain");
+}
+
+// Undo the above (auction reset / piece switch): both chains are selectable again.
+function _ccRestoreBothChains() {
+  document.getElementById("cc-eth-choice")?.classList.remove("chain-gone");
+  document.getElementById("cc-xtz-choice")?.classList.remove("chain-gone");
+  document.getElementById("cc-chooser")?.classList.remove("single-chain");
+}
+
+// This browser is already viewing the chain the auction went live on: no reload needed,
+// swap the chooser for the normal bid panel.
+let _ccJoinedLive = false;
+function _ccJoinLiveChain() {
+  if (_ccJoinedLive) return;
+  _ccJoinedLive = true;
+  _ccHideChooser();
+  _placeOfferSection("bid");
+  _closeOfferPanel();
+  const offerSection = document.getElementById("offer-section");
+  if (offerSection) offerSection.style.display = "none";
+  const slot = _activeCfg();
+  if (_slotChain(slot) === "tezos") refreshTezosState(_switchToken).catch(() => {});
+  else refreshState(_switchToken, auctionContract).catch(() => {});
 }
 
 // ─── Cross-chain claim API ────────────────────────────────────────────────────
@@ -3729,20 +3754,30 @@ async function _ccPoll(pairKey) {
         }
       } else if (claimStatus === "live") {
         _ccClearWaitingState();
+        // Bid placed: drop the other chain, keep only the active one
+        _ccUpdateChooserLock(activeChain);
         const activeName    = activeChain === "eth" ? "Ethereum" : "Tezos";
         const activeSlotIdx = _findPairedSlotIndex(_ccPairKey, activeChain);
-        const refreshBody   = document.getElementById("cc-refresh-body");
-        if (refreshBody) refreshBody.textContent = `A bid has been placed on ${activeName}. The auction is now live — refresh to join it and place your own bid.`;
-        const refreshOverlay = document.getElementById("cc-refresh-overlay");
-        if (refreshOverlay) refreshOverlay.classList.add("show");
-        if (activeSlotIdx >= 0) {
-          try { sessionStorage.setItem("cc_redirect_slot", String(activeSlotIdx)); } catch(_) {}
+        if (_slotChain(_activeCfg()) === activeChain) {
+          // Already on the live chain — join it in place (no reload loop)
+          _ccJoinLiveChain();
+        } else {
+          const refreshBody   = document.getElementById("cc-refresh-body");
+          if (refreshBody) refreshBody.textContent = `A bid has been placed on ${activeName}. The auction is now live — refresh to join it and place your own bid.`;
+          const refreshOverlay = document.getElementById("cc-refresh-overlay");
+          if (refreshOverlay) refreshOverlay.classList.add("show");
+          if (activeSlotIdx >= 0) {
+            try { sessionStorage.setItem("cc_redirect_slot", String(activeSlotIdx)); } catch(_) {}
+          }
+          if (!window._ccReloadScheduled) {
+            window._ccReloadScheduled = true;
+            setTimeout(() => location.reload(), 5000);
+          }
+          _ccFireNotification(
+            "Auction is live — refresh now",
+            "A bid was placed on " + activeName + ". Tap to refresh and join the auction."
+          );
         }
-        setTimeout(() => location.reload(), 5000);
-        _ccFireNotification(
-          "Auction is live — refresh now",
-          "A bid was placed on " + activeName + ". Tap to refresh and join the auction."
-        );
       }
     }
   }
@@ -3793,6 +3828,8 @@ function _ccReset() {
   const xtzChoice = document.getElementById("cc-xtz-choice");
   if (ethChoice) ethChoice.classList.remove("locked");
   if (xtzChoice) xtzChoice.classList.remove("locked");
+  _ccRestoreBothChains();
+  _ccJoinedLive = false;
   const ethBtn = document.querySelector("#cc-eth-choice .cc-choice-btn");
   const xtzBtn = document.querySelector("#cc-xtz-choice .cc-choice-btn");
   if (ethBtn) ethBtn.disabled = false;
