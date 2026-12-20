@@ -919,6 +919,18 @@ body {
 .cc-choice-status.patron .cc-choice-status-dot { background: var(--phase-patron); }
 
 /* ── Category / set filters ── */
+.piece-live-tabs { display:none; gap:8px; padding:10px 20px 0; }
+.piece-live-tabs.show { display:flex; }
+.live-tab { display:inline-flex; align-items:center; gap:8px; font-family:'Cinzel',serif; font-size:.56rem; letter-spacing:.16em; text-transform:uppercase; padding:9px 16px; border-radius:999px; border:1px solid rgba(196,132,90,.45); background:transparent; color:var(--text-muted); cursor:pointer; transition:all .2s; }
+.live-tab b { font-weight:600; opacity:.8; }
+.live-tab:hover { border-color:var(--clay); color:var(--clay); }
+.live-tab.on { background:var(--clay); border-color:var(--clay); color:#1e140a; font-weight:600; }
+.live-tab-started { border-color:var(--clay); color:var(--clay); animation:ltPulse 2s infinite; }
+.live-tab-started.on { animation:none; }
+.live-tab-dot { width:8px; height:8px; border-radius:50%; background:#7bd389; box-shadow:0 0 6px #7bd389; }
+.piece-tab[data-started="1"]:not([data-sold="1"]) { box-shadow:0 0 0 1px rgba(196,132,90,.55); }
+@keyframes ltPulse { 70% { box-shadow:0 0 0 9px rgba(196,132,90,0); } 100% { box-shadow:0 0 0 0 rgba(196,132,90,0); } }
+@media (max-width: 600px) { .piece-live-tabs { padding:8px 12px 0; } }
 .piece-cat-filter { display:none; gap:8px; flex-wrap:wrap; padding:10px 20px 0; }
 .piece-cat-filter.show { display:flex; }
 .cat-chip { font-family:'Cinzel',serif; font-size:.5rem; letter-spacing:.14em; text-transform:uppercase; padding:7px 14px; border-radius:999px; border:1px solid var(--divider); background:transparent; color:var(--text-muted); cursor:pointer; transition:color .2s, border-color .2s, background .2s; }
@@ -2299,6 +2311,7 @@ hr { border: none; border-top: 1px solid var(--divider); margin: 22px 0; }
       </div>
       <div class="piece-selector-hint">Tap a piece to switch</div>
     </div>
+    <div class="piece-live-tabs" id="piece-live-tabs"></div>
     <div class="piece-cat-filter" id="piece-cat-filter"></div>
     <div class="piece-cat-filter" id="piece-set-filter"></div>
     <div class="piece-phase-filter" id="piece-phase-filter"></div>
@@ -2819,6 +2832,16 @@ let auctionContract = null;
 let endTimestamp = 0, isLive = false, minNextBid = 0n;
 let minNextBidMutez = 0;
 let bidHistory = [];
+let _chainLeader = null; // {bidder, amount} read from the contract — keeps history from being empty
+function _ensureLeaderInHistory() {
+  const L = _chainLeader;
+  bidHistory = bidHistory.filter(b => !b.synthetic);
+  if (!L) return;
+  const same = b => b && String(b.bidder).toLowerCase() === String(L.bidder).toLowerCase() &&
+    parseFloat(ethers.formatEther(b.amount)) === parseFloat(ethers.formatEther(L.amount));
+  if (same(bidHistory[0])) return;
+  bidHistory.unshift({ bidder: L.bidder, amount: L.amount, timestamp: 0, txHash: null, synthetic: true });
+}
 let countdownTimer = null, pollTimer = null, upcomingTimer = null;
 let landingCdTimer = null;
 let notifTimer = null;
@@ -4696,6 +4719,7 @@ function _renderTabPhase(idx) {
 // ── Category / set / phase filtering ──────────────────────────────────────────
 // Every piece keeps its own card. A card belongs to one chip group: "sets" if it has a
 // set name, otherwise its category (painting, sculpture…), otherwise "other".
+let _liveFilter = "all";      // "all" or "started" (auctions that already have a bid)
 let _catFilter = "all";        // "all" or a chip group key
 let _setFilter = "";           // set key, only meaningful while _catFilter === "sets"
 let _setLabels = {};           // set key → display name
@@ -4738,6 +4762,8 @@ function _groupBySet(list) {
 }
 
 function _cardMatches(x, f) {
+  const lf = f.live !== undefined ? f.live : _liveFilter;
+  if (lf === "started" && !(x.started && !x.sold)) return false;
   if (f.cat === "sets") {
     if (!x.set) return false;                       // the sets view only holds pieces that belong to a set
     if (f.set && x.set !== f.set) return false;
@@ -4755,8 +4781,21 @@ function _renderPhaseFilter() {
   const phBox  = document.getElementById("piece-phase-filter");
   if (!phBox) return;
   const info = [...document.querySelectorAll("#piece-selector .piece-tab")].map(c => ({
-    el: c, grp: c.dataset.grp || "other", set: c.dataset.set || "", ph: c.dataset.phase || "", sold: c.dataset.sold === "1"
+    el: c, grp: c.dataset.grp || "other", set: c.dataset.set || "", ph: c.dataset.phase || "", sold: c.dataset.sold === "1", started: c.dataset.started === "1"
   }));
+
+  // ── "All works" / "Live now" tabs — Live now holds auctions that already have a bid
+  const liveBox = document.getElementById("piece-live-tabs");
+  const nStarted = info.filter(x => x.started && !x.sold).length;
+  if (_liveFilter === "started" && !nStarted) _liveFilter = "all";
+  if (liveBox) {
+    if (nStarted > 0) {
+      liveBox.innerHTML =
+        `<button type="button" class="live-tab${_liveFilter === "all" ? " on" : ""}" data-live="all">All works<b>${info.length}</b></button>` +
+        `<button type="button" class="live-tab live-tab-started${_liveFilter === "started" ? " on" : ""}" data-live="started"><span class="live-tab-dot"></span>Live now<b>${nStarted}</b></button>`;
+      liveBox.classList.add("show");
+    } else { liveBox.innerHTML = ""; liveBox.classList.remove("show"); }
+  }
 
   // ── which category chips are worth showing
   const present = new Set(info.map(x => x.grp));
@@ -4813,7 +4852,7 @@ function _renderPhaseFilter() {
   let shown = 0;
   info.forEach(x => { const ok = _cardMatches(x, f); x.el.style.display = ok ? "" : "none"; if (ok) shown++; });
   const total = _selectorTotal || info.length;
-  const filtered = _catFilter !== "all" || _setFilter || _phaseFilter !== "all";
+  const filtered = _catFilter !== "all" || _setFilter || _phaseFilter !== "all" || _liveFilter !== "all";
   const count = document.getElementById("piece-selector-count");
   if (count) count.textContent = filtered ? `${shown} of ${total} auctions live` : `${total} auctions live`;
   const empty = document.getElementById("piece-filter-empty");
@@ -4828,6 +4867,7 @@ function _applyPhaseFilter() { _renderPhaseFilter(); }
 // ── Shareable links: #paintings · #sculptures · #sets · #sets/ijoko-set · …/patron ──
 function _filterHash() {
   const parts = [];
+  if (_liveFilter === "started") parts.push("live");
   if (_catFilter !== "all") parts.push(_CAT_URL[_catFilter] || _catFilter);
   if (_catFilter === "sets" && _setFilter) parts.push(_setFilter);
   if (_phaseFilter !== "all") { if (!parts.length) parts.push("all"); parts.push(_phaseFilter); }
@@ -4842,14 +4882,15 @@ function _applyFilterHash() {
   const isPh = t => t === "open" || t === "patron";
   let parts = [];
   try { parts = (location.hash || "").replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter(Boolean); } catch (_) {}
-  let cat = "all", set = "", ph = "all";
+  let cat = "all", set = "", ph = "all", live = "all";
+  if (parts.length && parts[0].toLowerCase() === "live") { live = "started"; parts.shift(); }
   if (parts.length && !isPh(parts[0])) {
     const t = parts.shift().toLowerCase();
     cat = t === "all" ? "all" : (Object.keys(_CAT_URL).find(k => _CAT_URL[k] === t) || t);
   }
   if (cat === "sets" && parts.length && !isPh(parts[0])) set = _slug(parts.shift());
   if (parts.length && isPh(parts[0])) ph = parts[0];
-  _catFilter = cat; _setFilter = set; _phaseFilter = ph;
+  _liveFilter = live; _catFilter = cat; _setFilter = set; _phaseFilter = ph;
 }
 
 function _bindPhaseFilter() {
@@ -4857,9 +4898,10 @@ function _bindPhaseFilter() {
   if (!wrap || wrap._filtersBound) return;
   wrap._filtersBound = true;
   wrap.addEventListener("click", (e) => {
-    const c = e.target.closest(".cat-chip, .set-chip, .phase-chip, #piece-filter-clear");
+    const c = e.target.closest(".live-tab, .cat-chip, .set-chip, .phase-chip, #piece-filter-clear");
     if (!c || c.disabled) return;
-    if (c.id === "piece-filter-clear") { _catFilter = "all"; _setFilter = ""; _phaseFilter = "all"; }
+    if (c.id === "piece-filter-clear") { _liveFilter = "all"; _catFilter = "all"; _setFilter = ""; _phaseFilter = "all"; }
+    else if (c.classList.contains("live-tab"))   { _liveFilter = c.dataset.live; }
     else if (c.classList.contains("cat-chip"))   { _catFilter = c.dataset.cat; _setFilter = ""; }
     else if (c.classList.contains("set-chip"))   { _setFilter = c.dataset.set; }
     else                                         { _phaseFilter = c.dataset.f; }
@@ -5025,6 +5067,7 @@ function _navOrderIndexOf(idx, list) {
 function _updateBackCtx() {
   const el = document.getElementById("gallery-back-ctx"); if (!el) return;
   const bits = [];
+  if (_liveFilter === "started") bits.push("Live now");
   if (_catFilter !== "all") bits.push(_catFilter === "sets" && _setFilter ? (_setLabels[_setFilter] || "Sculpture sets") : _catLabel(_catFilter));
   if (_phaseFilter !== "all") bits.push(_phaseFilter === "open" ? "Open to all" : "Patron phase");
   el.textContent = bits.join(" · ");
@@ -5171,7 +5214,22 @@ function _applyPairPrice(idx, slot, phase) {
 }
 // </phase-js>
 
+// A card counts as "started" once its auction (either chain, for a pair) has a bid.
+const _startedSlots = {};
+function _markStarted(i, started) {
+  if (!!_startedSlots[i] === !!started) return;
+  _startedSlots[i] = !!started;
+  document.querySelectorAll("#piece-selector .piece-tab").forEach(card => {
+    const ci = parseInt(card.dataset.idx, 10);
+    const pk = _pairKeyForSlot(_auctions[ci]);
+    const on = !!_startedSlots[ci] || (pk && _auctions.some((sl, j) => _startedSlots[j] && _pairKeyForSlot(sl) === pk));
+    card.dataset.started = on ? "1" : "0";
+  });
+  _renderPhaseFilter();
+}
+
 function _setTabSoldState(i, sold, bidText = "", note = "") {
+  if (sold) _markStarted(i, false);
   const _tb = _tabBtn(i);
   if (_tb && (_tb.dataset.sold === "1") !== !!sold) { _tb.dataset.sold = sold ? "1" : "0"; _renderPhaseFilter(); }
   const bidEl  = document.getElementById("tab-bid-"  + i);
@@ -5212,6 +5270,7 @@ async function _pollOneTab(slot, i) {
       const s       = await c.auctionState();
       _setTabPhase(i, _ethPhaseFromState(s, slot));
       const bid     = s[6]; // _highestBid
+      _markStarted(i, bid > 0n && !s[2]);
       const nextBid = s[7]; // minimum next bid (the starting bid while there are no bids)
       const settled = s[2]; // _settled
       const _pk = _pairKeyForSlot(slot);
@@ -5237,6 +5296,7 @@ async function _pollOneTab(slot, i) {
     const auction = _normalizeTezosAuction(aucRaw);
     if (!auction) return;
     _setTabPhase(i, _tezosPhaseFromAuction(slot, auction));
+    _markStarted(i, auction.highestBidMutez > 0 && !auction.settled && !auction.cancelled);
 
     if (manualSold || auction.settled || auction.cancelled) {
       { const _spk = _pairKeyForSlot(slot); if (_spk) _recordPairLive(_spk, "tez", null); }
@@ -5670,6 +5730,7 @@ async function _switchAuction(idx, opts = {}) {
   document.getElementById("settled-banner").classList.remove("show");
   document.getElementById("eligibility").className              = "eligibility";
   document.getElementById("stat-bid").textContent              = "—";
+  _lastStatBidder = ""; _chainLeader = null;
   document.getElementById("stat-bidder").textContent           = "No bids yet";
   document.getElementById("stat-min").textContent              = "—";
   document.getElementById("stat-min-sub").textContent          = "Reserve price";
@@ -7187,7 +7248,10 @@ async function refreshState(runToken = _switchToken, contract = auctionContract)
     if (deposited) {
       document.getElementById("stats-grid").style.display = "grid";
       document.getElementById("stat-bid").textContent     = noBids ? "—" : ethers.formatEther(highestBid) + " ETH";
-      document.getElementById("stat-bidder").textContent  = noBids ? "No bids yet" : shortAddr(highestBidder);
+      _setStatBidder(noBids ? "" : highestBidder);
+      _chainLeader = noBids ? null : { bidder: highestBidder, amount: highestBid };
+      _ensureLeaderInHistory();
+      renderHistory();
       // stat-min: show hard cap equivalent when set and no bids yet
       const _ethStatHardCap = _activeUsdHardCap();
       const _ethStatUsdNow  = _ethUsd();
@@ -7659,7 +7723,8 @@ async function refreshTezosState(runToken = _switchToken, prefetched = null) {
 
     document.getElementById("stats-grid").style.display = "grid";
     document.getElementById("stat-bid").textContent = noBids ? "—" : `${(auction.highestBidMutez / 1000000).toFixed(6).replace(/\.?0+$/, "")} XTZ`;
-    document.getElementById("stat-bidder").textContent = noBids ? "No bids yet" : shortAddr(auction.highestBidder);
+    _setStatBidder(noBids ? "" : auction.highestBidder);
+    _chainLeader = null;
     // Show ETH-equivalent floor (rounded up) when no bids, otherwise raw on-chain min
     const _statEthRsv     = window._ccEthReserveWei ?? null;
     const _statEquivFloor = noBids ? _xtzEthEquivFloor(auction.minNextBidMutez, _statEthRsv) : null;
@@ -7690,7 +7755,7 @@ async function refreshTezosState(runToken = _switchToken, prefetched = null) {
     document.getElementById("history-list").innerHTML = noBids ? "" : `
       <div class="history-item leader">
         <div>
-          <div class="history-addr">${shortAddr(auction.highestBidder)} · <span style='color:var(--accent);font-size:10px'>Leading</span></div>
+          <div class="history-addr">${_bidderHtml(auction.highestBidder, false)} · <span style='color:var(--accent);font-size:10px'>Leading</span></div>
           <div class="history-meta">Current Tezos leader</div>
         </div>
         <div class="history-amount">${(auction.highestBidMutez / 1000000).toFixed(6).replace(/\.?0+$/, "")} XTZ</div>
@@ -8063,9 +8128,10 @@ async function placeTezosBid() {
     notify("ok", "Bid confirmed", `Your bid of ${amt} XTZ is now leading`);
     document.getElementById("bid-input").value = "";
     if (_ccPairKey) _ccSignalBid(_ccPairKey);
+    // Post to the room first so the bid is never lost if a refresh below fails
+    await _postMsg("collector", `${amt} XTZ`, true).catch(() => {});
     await refreshTezosState();
     await checkEligibility();
-    await _postMsg("collector", `${amt} XTZ`).catch(() => {});
   } catch(e) {
     notify("err", "Tezos bid failed", e?.message || "Transaction failed");
   } finally {
@@ -8118,14 +8184,20 @@ async function loadBidHistory(runToken = _switchToken, contractAddr = cfg.contra
   bidHistory = [];
   const auctionId = contractAddr?.toLowerCase();
   if (!auctionId) { renderHistory(); return; }
+  const _hSlot = _activeCfg();
+  if (_slotChain(_hSlot) === "tezos") return; // Tezos shows its on-chain leader instead
+  // Bids for a paired piece are stored under the pair room id, not the raw contract
+  const _hKeys = [...new Set([auctionId, _roomIdForSlot(_hSlot)].filter(Boolean))]
+    .map(k => encodeURIComponent(k)).join(",");
   try {
     const rows = await _sb.select(
       "collector_messages",
-      `auction_id=eq.${encodeURIComponent(auctionId)}&is_bid=eq.true&order=created_at.desc&limit=50`
+      `auction_id=in.(${_hKeys})&is_bid=eq.true&order=created_at.desc&limit=50`
     );
     if (runToken !== _switchToken) return;
     if (!Array.isArray(rows)) { renderHistory(); return; }
     for (const row of rows) {
+      if (/xtz/i.test(row.message || "")) continue; // Tezos bids share the pair room
       const ethVal = parseFloat(row.message);
       if (isNaN(ethVal)) continue;
       bidHistory.push({
@@ -8135,12 +8207,14 @@ async function loadBidHistory(runToken = _switchToken, contractAddr = cfg.contra
         txHash:    null,
       });
     }
+    _ensureLeaderInHistory();
     renderHistory();
-  } catch(e) { console.log("History error:", e); renderHistory(); }
+  } catch(e) { console.log("History error:", e); _ensureLeaderInHistory(); renderHistory(); }
 }
 
 function pushBid(bidder, amount, timestamp, txHash) {
   const bid = { bidder, amount, timestamp: timestamp ?? Math.floor(Date.now() / 1000), txHash };
+  bidHistory = bidHistory.filter(b => !b.synthetic);
   bidHistory.unshift(bid);
   renderHistory();
   const items = document.querySelectorAll(".history-item");
@@ -8162,8 +8236,8 @@ function renderHistory() {
   list.innerHTML = bidHistory.map((b, i) => {
     const isLeader = i === 0;
     const isMine   = signerAddress && b.bidder.toLowerCase() === signerAddress.toLowerCase();
-    const label    = isMine ? "You" : shortAddr(b.bidder);
-    const date     = b.timestamp ? new Date(b.timestamp * 1000).toLocaleString() : "just now";
+    const label    = _bidderHtml(b.bidder, isMine);
+    const date     = b.synthetic ? "Current leader" : (b.timestamp ? new Date(b.timestamp * 1000).toLocaleString() : "just now");
     const link     = b.txHash ? ` <a href="https://etherscan.io/tx/${b.txHash}" target="_blank" style="color:var(--text-muted);text-decoration:none;font-size:10px">↗</a>` : "";
     return `<div class="history-item ${isLeader ? "leader" : ""}">
       <div>
@@ -8846,6 +8920,37 @@ async function _loadProfile(wallet) {
   return null;
 }
 
+// ── Bidder identity: saved profile name + avatar wherever a bidder is shown ──
+const _profileMiss = new Set();
+let _lastStatBidder = "";
+function _bidderIdentity(addr) {
+  const key = String(addr || "").toLowerCase();
+  if (!key) return null;
+  if (_profileCache[key]) return _profileCache[key];
+  if (!_profileMiss.has(key)) {
+    _profileMiss.add(key);
+    _loadProfile(addr).then(p => { if (p) { _profileMiss.delete(key); _refreshBidderViews(); } }).catch(() => {});
+  }
+  return null;
+}
+function _bidderHtml(addr, isMine) {
+  const prof = _bidderIdentity(addr);
+  const name = isMine ? "You" : (prof?.display_name || shortAddr(addr));
+  const av = prof?.avatar_url
+    ? `<img src="${_esc(prof.avatar_url)}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px" onerror="this.remove()">`
+    : "";
+  return av + _esc(name);
+}
+function _setStatBidder(addr) {
+  _lastStatBidder = addr || "";
+  const el = document.getElementById("stat-bidder");
+  if (el) el.innerHTML = addr ? _bidderHtml(addr, false) : "No bids yet";
+}
+function _refreshBidderViews() {
+  if (_lastStatBidder) _setStatBidder(_lastStatBidder);
+  if (bidHistory.length) renderHistory();
+}
+
 async function _loadMyProfile() {
   if (!signerAddress) return;
   const profile = await _loadProfile(signerAddress);
@@ -9060,17 +9165,26 @@ function _showDeleteConfirm(wrap, msgId) {
 async function _loadHistory(loadFor = _auctionId) {
   if (!loadFor) return;
 
-  // Build the query — for paired rooms also pull messages stored under the
-  // raw contract address (inserted before the pair-key was introduced).
+  // Collect every key this room's messages may be stored under: the room id itself, this
+  // slot's raw contract key, and (for pairs) both chains' raw keys, so nothing "disappears"
+  // when a pair is linked/unlinked or a bid was stored under a chain key.
   const slot = _activeCfg();
-  const rawKey = _auctionKeyForSlot(slot);
-  const query = (loadFor !== rawKey && rawKey)
-    ? `auction_id=in.(${encodeURIComponent(loadFor)},${encodeURIComponent(rawKey)})&order=created_at.asc&limit=200`
-    : `auction_id=eq.${encodeURIComponent(loadFor)}&order=created_at.asc&limit=100`;
+  const keys = new Set([loadFor, _auctionKeyForSlot(slot)]);
+  const pk = _pairKeyForSlot(slot);
+  if (pk) {
+    ["eth", "tezos"].forEach(ch => {
+      const i = _findPairedSlotIndex(pk, ch);
+      if (i >= 0) keys.add(_auctionKeyForSlot(_auctions[i]));
+    });
+  }
+  const list = [...keys].filter(Boolean).map(k => encodeURIComponent(k)).join(",");
+  // newest first + limit, then reversed — an ascending limit drops the latest messages
+  // (including fresh bids) once a room grows past the limit
+  const query = `auction_id=in.(${list})&order=created_at.desc&limit=200`;
 
   const rows = await _sb.select("collector_messages", query);
   if (_auctionId !== loadFor) return; // room changed while fetching — discard
-  if (Array.isArray(rows)) rows.forEach(_renderMsg);
+  if (Array.isArray(rows)) rows.slice().reverse().forEach(_renderMsg);
 }
 
 function _subscribeRoom() {
