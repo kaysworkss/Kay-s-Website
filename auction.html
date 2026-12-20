@@ -5131,7 +5131,10 @@ function _layoutGallery() {
   const root = _galleryRoot();
   if (!root || !root.classList.contains("gallery-open")) return;
   const strip = document.getElementById("piece-selector"); if (!strip) return;
-  const cards = _visibleLiveIndexes.map(i => _tabBtn(i)).filter(Boolean);
+  // Auctions with a bid come first, sold pieces last; otherwise the original order is kept
+  const _rank = c => c.dataset.sold === "1" ? 2 : (c.dataset.started === "1" ? 0 : 1);
+  const cards = _visibleLiveIndexes.map((i, pos) => ({ c: _tabBtn(i), pos })).filter(x => x.c)
+    .sort((a, b) => _rank(a.c) - _rank(b.c) || a.pos - b.pos).map(x => x.c);
   if (!cards.length) return;
   cards.forEach(c => {
     const im = c.querySelector("img.piece-tab-thumb");
