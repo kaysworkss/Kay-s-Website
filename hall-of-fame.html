@@ -569,14 +569,28 @@ function addrColor(a) {
   return p[n%p.length];
 }
 
-async function loadMessages(auctionId, chatBody) {
+function messageAuctionIds(row) {
+  const ids = [row?.auction_id];
+  // New reusable marketplace records use the same key as the auction chat.
+  if (row?.marketplace_addr && row?.marketplace_auction_id !== undefined && row.marketplace_auction_id !== null && row.marketplace_auction_id !== "") {
+    ids.push(`marketplace-${row.marketplace_addr}-${row.marketplace_auction_id}`);
+  }
+  return [...new Set(ids.map(v => String(v || "").trim().toLowerCase()).filter(Boolean))];
+}
+
+async function loadMessages(row, chatBody) {
   chatBody.innerHTML = `<div class="chat-loading">Loading conversation…</div>`;
   try {
-    const res  = await fetch(
-      `${SUPABASE_URL}/rest/v1/collector_messages?auction_id=ilike.${encodeURIComponent(auctionId)}&order=created_at.asc&limit=200`,
-      { headers: SB }
-    );
-    const rows = await res.json();
+    let rows = [];
+    for (const auctionId of messageAuctionIds(row)) {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/collector_messages?auction_id=ilike.${encodeURIComponent(auctionId)}&order=created_at.asc&limit=200`,
+        { headers: SB }
+      );
+      if (!res.ok) throw new Error(`Message lookup failed (${res.status})`);
+      rows = await res.json();
+      if (rows.length) break;
+    }
     if (!Array.isArray(rows)||rows.length===0) {
       chatBody.innerHTML=`<div class="chat-empty">No messages were recorded for this auction.</div>`; return;
     }
@@ -633,13 +647,13 @@ async function loadMessages(auctionId, chatBody) {
   }
 }
 
-function toggleChat(btn, chatBody, auctionId, state) {
+function toggleChat(btn, chatBody, row, state) {
   const isOpen = chatBody.classList.contains("open");
   chatBody.classList.toggle("open", !isOpen);
   btn.classList.toggle("open", !isOpen);
   if (!isOpen && !state.loaded) {
     state.loaded = true;
-    loadMessages(auctionId, chatBody);
+    loadMessages(row, chatBody);
   }
 }
 
@@ -854,8 +868,12 @@ async function _renderCard(row, i, el) {
   const state    = { loaded: false };
 
   // Only fetch message count if there's an auction_id to query
-  if (row.auction_id) {
-    fetch(`${SUPABASE_URL}/rest/v1/collector_messages?auction_id=ilike.${encodeURIComponent(row.auction_id)}&select=id`,
+  const messageIds = messageAuctionIds(row);
+  if (messageIds.length) {
+    const filter = messageIds.length === 1
+      ? `auction_id=ilike.${encodeURIComponent(messageIds[0])}`
+      : `or=(${messageIds.map(id => `auction_id.ilike.${encodeURIComponent(id)}`).join(",")})`;
+    fetch(`${SUPABASE_URL}/rest/v1/collector_messages?${filter}&select=id`,
       { headers: { ...SB, "Prefer": "count=exact", "Range": "0-0" } }
     ).then(r => {
       const count = r.headers.get("Content-Range")?.split("/")?.[1];
@@ -865,7 +883,7 @@ async function _renderCard(row, i, el) {
     pill.textContent = "archived";
   }
 
-  btn.addEventListener("click", () => toggleChat(btn, chatBody, row.auction_id, state));
+  btn.addEventListener("click", () => toggleChat(btn, chatBody, row, state));
 }
 
 // ── Live exchange rates from Coinbase ──

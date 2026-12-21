@@ -1129,7 +1129,7 @@ function _buildPieceForm(idx) {
         <button type="button" class="piece-status-btn ${(d.chain||'eth')==='tezos' ? 'active-live' : ''}" onclick="setPieceChain(${idx},'tezos')">Tezos</button>
       </div>
       <input type="hidden" id="${_pieceFieldId(idx,'chain')}" value="${d.chain||'eth'}"/>
-      <div class="field-hint">ETH supports either the old one-contract FlexAuction or the new reusable marketplace auction ID. Tezos uses the SmartPy GatedAuction contract.</div>
+      <div class="field-hint">For the new marketplace, fill in the two Marketplace fields below: paste the marketplace contract address, then enter this piece’s auction ID. The old ETH contract field is only for legacy FlexAuction deployments.</div>
     </div>
 </div>
 <div data-sec="eth">
@@ -1140,14 +1140,14 @@ function _buildPieceForm(idx) {
       <div class="field-hint">Old format: your deployed one-auction FlexAuction contract address for this piece.</div>
     </div>
     <div class="row2">
-      <div class="field"><label>Marketplace contract</label>
-        <input id="${_pieceFieldId(idx,'marketplaceAddr')}" placeholder="0x..." value="${d.marketplaceAddr||''}"
+      <div class="field"><label>New marketplace contract address</label>
+        <input id="${_pieceFieldId(idx,'marketplaceAddr')}" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste 0x marketplace contract address" value="${d.marketplaceAddr||''}"
           oninput="(function(el){el.style.borderColor=el.value&&!ethers.isAddress(el.value.trim())?'var(--accent)':''})(this)"/>
-        <div class="field-hint">New format: reusable KaysworksMarketplace contract address.</div>
+        <div class="field-hint">Paste the shared KaysworksMarketplace contract address here. This is different from the old per-auction ETH contract above.</div>
       </div>
-      <div class="field"><label>Marketplace auction ID</label>
-        <input id="${_pieceFieldId(idx,'marketplaceAuctionId')}" type="number" min="1" step="1" placeholder="1" value="${d.marketplaceAuctionId||''}"/>
-        <div class="field-hint">The auction ID emitted when you created this piece in the marketplace launcher.</div>
+      <div class="field"><label>New marketplace auction ID</label>
+        <input id="${_pieceFieldId(idx,'marketplaceAuctionId')}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Paste the auction ID" value="${d.marketplaceAuctionId||''}"/>
+        <div class="field-hint">Enter the numeric ID emitted when this piece was created in the marketplace launcher. Keep it paired with the address on the left.</div>
       </div>
     </div>
 </div>
@@ -2542,23 +2542,13 @@ async function saveToHallOfFame() {
 
   // Determine which piece to save
   const hofPieceIdx  = parseInt(document.getElementById("hof-piece-select")?.value || "0") || 0;
-  const savedPiece   = Array.isArray(cfg.auctions) ? cfg.auctions[hofPieceIdx] : null;
-  const hofPiece     = savedPiece || {};
-  // Only fall back to the old top-level fields when there is no saved piece at all,
-  // otherwise a piece without its own address could pick up another piece's contract.
-  const legacy       = savedPiece ? {} : cfg;
-  const marketAddr   = String(hofPiece.marketplaceAddr || legacy.marketplaceAddr || "").trim();
-  const marketId     = String(hofPiece.marketplaceAuctionId ?? legacy.marketplaceAuctionId ?? "").trim();
-  // New format: reusable marketplace contract + auction ID. Old format: one contract per auction.
-  const isMarketplace = !!marketAddr && /^\d+$/.test(marketId);
-  const contractAddr = isMarketplace ? marketAddr : (hofPiece.contractAddr || legacy.contractAddr || "");
-  // Same key the rest of the admin uses for marketplace pieces (see _pieceSoldKeys)
-  const auctionKey   = isMarketplace ? ("marketplace-" + marketAddr + "-" + marketId).toLowerCase() : contractAddr.toLowerCase();
+  const hofPiece     = (Array.isArray(cfg.auctions) ? cfg.auctions[hofPieceIdx] : null) || {};
+  const contractAddr = hofPiece.contractAddr || cfg.contractAddr || "";
   const rpcUrl       = cfg.rpcUrl || document.getElementById("rpc-url")?.value?.trim() || "";
 
   if (!contractAddr) {
     statusEl.className = "hof-status err";
-    statusEl.textContent = "No contract address or marketplace auction found for this piece — fill in the auction configuration and save it first (this reads the saved configuration, not unsaved form fields).";
+    statusEl.textContent = "No contract address found — fill in the auction configuration first.";
     return;
   }
   if (!rpcUrl) {
@@ -2572,15 +2562,10 @@ async function saveToHallOfFame() {
   statusEl.textContent = "Reading final state from contract…";
 
   try {
-    // Read the final state via raw JSON-RPC.
-    // Old format: auctionState() on the single-auction contract.
-    // Marketplace: auctions(auctionId) on the reusable marketplace contract.
-    const callData = isMarketplace
-      ? ethers.id("auctions(uint256)").slice(0, 10) + BigInt(marketId).toString(16).padStart(64, "0")
-      : "0x7fb45099";
+    // Read auctionState() via raw JSON-RPC — no ethers needed
     const payload = {
       jsonrpc:"2.0", id:1, method:"eth_call",
-      params:[{ to:contractAddr, data:callData },"latest"]
+      params:[{ to:contractAddr, data:"0x7fb45099" },"latest"]
     };
     const rpcRes = await fetch(rpcUrl, {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
@@ -2595,29 +2580,10 @@ async function saveToHallOfFame() {
     // [0] deposited, [1] live, [2] settled, [3] endTime, [4] timeRemaining,
     // [5] highestBidder, [6] highestBid, [7] minNextBid, [8] mode, [9] isOpen,
     // [10] buyNowPrice, [11] buyNowAvailable
-    const hex = rpcData.result.slice(2);
-    let settled, highestBidder, highestBidHex;
-    if (isMarketplace) {
-      // Marketplace auctions(id) returns the auction struct one 32-byte word per field:
-      // [19] settled, [20] cancelled, [24] highestBidder, [25] highestBid
-      const word = i => hex.slice(i * 64, (i + 1) * 64);
-      if (hex.length < 26 * 64) {
-        throw new Error("The marketplace returned unexpected data — check the marketplace address and auction ID. Nothing was saved.");
-      }
-      if (BigInt("0x" + word(19)) > 1n || BigInt("0x" + word(20)) > 1n || !/^0{24}/.test(word(24))) {
-        throw new Error("The marketplace data did not look as expected (wrong contract or auction ID?). Nothing was saved.");
-      }
-      if (BigInt("0x" + word(20)) === 1n) {
-        throw new Error("This marketplace auction was cancelled — there is no result to record.");
-      }
-      settled       = BigInt("0x" + word(19)) === 1n;
-      highestBidder = "0x" + word(24).slice(24);
-      highestBidHex = word(25);
-    } else {
-      settled       = parseInt(hex.slice(2 * 64, 3 * 64), 16) === 1;
-      highestBidder = "0x" + hex.slice(5 * 64 + 24, 5 * 64 + 64);  // word 5, last 20 bytes
-      highestBidHex = hex.slice(6 * 64, 7 * 64);
-    }
+    const hex           = rpcData.result.slice(2);
+    const settled       = parseInt(hex.slice(2 * 64, 3 * 64), 16) === 1;
+    const highestBidder = "0x" + hex.slice(5 * 64 + 24, 5 * 64 + 64);  // word 5, last 20 bytes
+    const highestBidHex = hex.slice(6 * 64, 7 * 64);
     // Use BigInt for the bid amount — parseInt loses precision above ~0.009 ETH
     const highestBidWei = BigInt("0x" + highestBidHex);
     const winningBid    = Number(highestBidWei) / 1e18;
@@ -2637,11 +2603,21 @@ async function saveToHallOfFame() {
     const winningBidUsd = ethUsdRate ? Math.round(winningBid * ethUsdRate) : null;
     if (winningBidUsd) statusEl.textContent = `Winner confirmed: ${highestBidder.slice(0,6)}…${highestBidder.slice(-4)} · ${winningBid.toFixed(4)} ETH · ≈ $${winningBidUsd.toLocaleString()}. Saving…`;
 
-    // Count bids from Supabase
+    // Find the configured piece first so the marketplace auction uses the same
+    // stable ID as collector_messages and the auction page.
+    const matchingPiece = (Array.isArray(cfg.auctions) ? cfg.auctions : [])
+      .find(p => p.contractAddr?.toLowerCase() === contractAddr.toLowerCase()
+        || p.marketplaceAddr?.toLowerCase() === contractAddr.toLowerCase()) || {};
+    const marketplaceAuctionId = matchingPiece.marketplaceAddr && matchingPiece.marketplaceAuctionId !== ""
+      ? ("marketplace-" + matchingPiece.marketplaceAddr + "-" + matchingPiece.marketplaceAuctionId).toLowerCase()
+      : "";
+    const resultAuctionId = marketplaceAuctionId || contractAddr.toLowerCase();
+
+    // Count bids from the matching conversation.
     let bidCount = 0;
     try {
       const sbRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/collector_messages?auction_id=eq.${encodeURIComponent(auctionKey)}&is_bid=eq.true&select=id`,
+        `${SUPABASE_URL}/rest/v1/collector_messages?auction_id=eq.${encodeURIComponent(resultAuctionId)}&is_bid=eq.true&select=id`,
         { headers:{ apikey:SUPABASE_ANON, Authorization:"Bearer "+SUPABASE_ANON, "Prefer":"count=exact", "Range":"0-0" } }
       );
       const cr = sbRes.headers.get("Content-Range");
@@ -2652,12 +2628,8 @@ async function saveToHallOfFame() {
     const winnerNameOverride   = document.getElementById("hof-winner-name")?.value.trim()   || "";
     const winnerAvatarOverride = document.getElementById("hof-winner-avatar")?.value.trim() || "";
 
-    // Find the matching piece from the auctions array, or fall back to legacy cfg fields
-    const matchingPiece = savedPiece || (Array.isArray(cfg.auctions) ? cfg.auctions : [])
-      .find(p => p.contractAddr?.toLowerCase() === contractAddr.toLowerCase()) || {};
-
     const record = {
-      auction_id:          auctionKey,
+      auction_id:          resultAuctionId,
       art_title:           matchingPiece.artTitle  || cfg.artTitle  || "",
       art_artist:          matchingPiece.artArtist || cfg.artArtist || "",
       art_image:           matchingPiece.artImage  || cfg.artImage  || "",
@@ -2723,7 +2695,7 @@ async function saveToHallOfFame() {
 
     const winnerLabel = winnerNameOverride || `${highestBidder.slice(0,6)}…${highestBidder.slice(-4)}`;
     statusEl.className   = "hof-status ok";
-    statusEl.textContent = `✓ Saved — ${matchingPiece.artTitle||cfg.artTitle||"Auction"} · ${winningBid.toFixed(4)} ETH${winningBidUsd ? " · ≈ $"+winningBidUsd.toLocaleString() : ""} · ${winnerLabel}`;
+    statusEl.textContent = `✓ Saved — ${cfg.artTitle||"Auction"} · ${winningBid.toFixed(4)} ETH${winningBidUsd ? " · ≈ $"+winningBidUsd.toLocaleString() : ""} · ${winnerLabel}`;
     toast("ok", "Hall of Fame updated", "The auction result has been recorded.");
 
   } catch(e) {
