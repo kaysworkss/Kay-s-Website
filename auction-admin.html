@@ -2528,6 +2528,30 @@ async function _fetchUsdAtSave(chain) {
   } catch(_) { return null; }
 }
 
+// Use a one-minute Coinbase candle around the auction's actual end time.
+// The saved value is approximate at minute-candle precision; if historical
+// data is unavailable, leave it blank rather than substituting today's rate.
+async function _fetchUsdAtTime(chain, unixSeconds) {
+  const product = chain === "tezos" ? "XTZ-USD" : "ETH-USD";
+  const timestamp = Number(unixSeconds);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
+  const start = new Date((timestamp - 300) * 1000).toISOString();
+  const end = new Date((timestamp + 300) * 1000).toISOString();
+  try {
+    const url = `https://api.exchange.coinbase.com/products/${product}/candles?granularity=60&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const candles = await res.json();
+    if (!Array.isArray(candles)) return null;
+    const minute = Math.floor(timestamp / 60) * 60;
+    const candle = candles.find(row => Number(row?.[0]) === minute);
+    const close = Number(candle?.[4]);
+    return Number.isFinite(close) && close > 0 ? close : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // ─── Hall of Fame — manual save ──────────────────────────────────────────────
 
 const SUPABASE_URL  = "https://haijshusgcbdexfueunr.supabase.co";
@@ -2582,6 +2606,7 @@ async function saveToHallOfFame() {
     // [10] buyNowPrice, [11] buyNowAvailable
     const hex           = rpcData.result.slice(2);
     const settled       = parseInt(hex.slice(2 * 64, 3 * 64), 16) === 1;
+    const auctionEndTime = Number(BigInt("0x" + hex.slice(3 * 64, 4 * 64)));
     const highestBidder = "0x" + hex.slice(5 * 64 + 24, 5 * 64 + 64);  // word 5, last 20 bytes
     const highestBidHex = hex.slice(6 * 64, 7 * 64);
     // Use BigInt for the bid amount — parseInt loses precision above ~0.009 ETH
@@ -2598,8 +2623,9 @@ async function saveToHallOfFame() {
 
     statusEl.textContent = `Winner confirmed: ${highestBidder.slice(0,6)}…${highestBidder.slice(-4)} · ${winningBid.toFixed(4)} ETH. Fetching rate…`;
 
-    // Fetch live ETH/USD rate at moment of save
-    const ethUsdRate = await _fetchUsdAtSave("eth");
+    // The contract's endTime is the bidding deadline. Capture the historical
+    // ETH/USD candle for that minute, not the price when an admin saves later.
+    const ethUsdRate = await _fetchUsdAtTime("eth", auctionEndTime);
     const winningBidUsd = ethUsdRate ? Math.round(winningBid * ethUsdRate) : null;
     if (winningBidUsd) statusEl.textContent = `Winner confirmed: ${highestBidder.slice(0,6)}…${highestBidder.slice(-4)} · ${winningBid.toFixed(4)} ETH · ≈ $${winningBidUsd.toLocaleString()}. Saving…`;
 
@@ -2643,7 +2669,7 @@ async function saveToHallOfFame() {
       winning_bid_usd:     winningBidUsd,
       bid_count:           bidCount,
       contract_addr:       contractAddr,
-      settled_at:          new Date().toISOString(),
+      settled_at:          auctionEndTime > 0 ? new Date(auctionEndTime * 1000).toISOString() : new Date().toISOString(),
     };
 
     // Check if record already exists — use PATCH to update, POST to insert
