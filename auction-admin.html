@@ -999,14 +999,26 @@ body {
           <div style="font-family:'Cinzel',serif;font-size:0.52rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px">Set USD value manually for one record</div>
           <div class="row2" style="margin-bottom:10px">
             <div class="field">
-              <label>Auction ID or contract address</label>
-              <input id="manual-usd-id" placeholder="0x… or op… or prv-…" />
-              <div class="field-hint">Paste the auction_id exactly as it appears in Supabase</div>
+              <label>Auction ID (optional when using marketplace fields)</label>
+              <input id="manual-usd-id" placeholder="Existing auction_id, op… or prv-…" />
+              <div class="field-hint">For older records, paste the auction_id exactly as it appears in Supabase.</div>
             </div>
             <div class="field">
               <label>USD value at time of sale</label>
               <input id="manual-usd-value" type="number" step="1" min="0" placeholder="e.g. 1250" />
               <div class="field-hint">Whole dollars — no $ sign</div>
+            </div>
+          </div>
+          <div class="row2" style="margin-bottom:10px">
+            <div class="field">
+              <label>Marketplace contract address</label>
+              <input id="manual-usd-marketplace" placeholder="0x… shared marketplace contract" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <div class="field-hint">For a recent reusable marketplace auction, enter the contract address.</div>
+            </div>
+            <div class="field">
+              <label>Marketplace auction ID</label>
+              <input id="manual-usd-marketplace-id" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 15" autocomplete="off" />
+              <div class="field-hint">Enter the auction ID paired with the address on the left.</div>
             </div>
           </div>
           <button class="btn btn-outline" onclick="setManualUsd()" style="width:100%;justify-content:center">Set USD value →</button>
@@ -2691,13 +2703,29 @@ async function saveToHallOfFame() {
     );
     const existing = await existsRes.json();
     const alreadyExists = Array.isArray(existing) && existing.length > 0;
+    let updateAuctionId = resultAuctionId;
+    if (isMarketplace && !alreadyExists) {
+      // A previous save may have used the shared contract address to select
+      // the wrong piece ID. Repair only a unique matching sale (same contract,
+      // winner and bid); never guess between older records.
+      const priorRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/auction_results?contract_addr=eq.${encodeURIComponent(contractAddr)}&winner=eq.${encodeURIComponent(record.winner)}&winning_bid=eq.${encodeURIComponent(String(record.winning_bid))}&select=auction_id&limit=2`,
+        { headers:{ apikey:SUPABASE_ANON, Authorization:"Bearer "+SUPABASE_ANON } }
+      );
+      if (priorRes.ok) {
+        const priorRows = await priorRes.json();
+        if (Array.isArray(priorRows) && priorRows.length === 1 && priorRows[0].auction_id) {
+          updateAuctionId = priorRows[0].auction_id;
+        }
+      }
+    }
 
     const saveRes = await fetch(
-      alreadyExists
-        ? `${SUPABASE_URL}/rest/v1/auction_results?auction_id=eq.${encodeURIComponent(record.auction_id)}`
+      alreadyExists || updateAuctionId !== resultAuctionId
+        ? `${SUPABASE_URL}/rest/v1/auction_results?auction_id=eq.${encodeURIComponent(updateAuctionId)}`
         : `${SUPABASE_URL}/rest/v1/auction_results`,
       {
-        method: alreadyExists ? "PATCH" : "POST",
+        method: alreadyExists || updateAuctionId !== resultAuctionId ? "PATCH" : "POST",
         headers:{
           apikey:SUPABASE_ANON, Authorization:"Bearer "+SUPABASE_ANON,
           "Content-Type":"application/json",
@@ -3539,11 +3567,22 @@ async function backfillUsd() {
 
 async function setManualUsd() {
   const statusEl  = document.getElementById("manual-usd-status");
-  const auctionId = document.getElementById("manual-usd-id").value.trim();
+  let auctionId = document.getElementById("manual-usd-id").value.trim();
+  const marketplaceAddr = document.getElementById("manual-usd-marketplace").value.trim();
+  const marketplaceId = document.getElementById("manual-usd-marketplace-id").value.trim();
   const usdVal    = parseFloat(document.getElementById("manual-usd-value").value);
 
+  if (!!marketplaceAddr !== !!marketplaceId) {
+    statusEl.className = "hof-status err"; statusEl.textContent = "Enter both the marketplace contract address and auction ID."; return;
+  }
+  if (marketplaceAddr) {
+    if (!ethers.isAddress(marketplaceAddr) || !/^\d+$/.test(marketplaceId)) {
+      statusEl.className = "hof-status err"; statusEl.textContent = "Enter a valid marketplace address and numeric auction ID."; return;
+    }
+    auctionId = ("marketplace-" + marketplaceAddr + "-" + marketplaceId).toLowerCase();
+  }
   if (!auctionId) {
-    statusEl.className = "hof-status err"; statusEl.textContent = "Auction ID is required."; return;
+    statusEl.className = "hof-status err"; statusEl.textContent = "Enter an auction ID or both marketplace fields."; return;
   }
   if (!usdVal || usdVal <= 0) {
     statusEl.className = "hof-status err"; statusEl.textContent = "Please enter a valid USD amount."; return;
@@ -3566,6 +3605,8 @@ async function setManualUsd() {
     statusEl.className   = "hof-status ok";
     statusEl.textContent = `✓ Set to $${Math.round(usdVal).toLocaleString()} for ${auctionId.slice(0, 24)}…`;
     document.getElementById("manual-usd-id").value    = "";
+    document.getElementById("manual-usd-marketplace").value = "";
+    document.getElementById("manual-usd-marketplace-id").value = "";
     document.getElementById("manual-usd-value").value = "";
     toast("ok", "USD value set", "$" + Math.round(usdVal).toLocaleString());
   } catch(e) {
