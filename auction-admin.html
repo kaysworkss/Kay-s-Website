@@ -2297,7 +2297,10 @@ function _populateHofSelect(selectedRefs = {}) {
   const tezSel     = document.getElementById("tez-hof-piece-select");
   const field      = document.getElementById("hof-piece-field");
   const soldSel    = document.getElementById("sold-override-piece");
-  const opts       = _pieces.map((p, i) => `<option value="${i}">${_escapeOptionText(p.artTitle || "Piece " + (i+1))}</option>`).join("");
+  const opts       = _pieces.map((p, i) => {
+    const marketTag = p.marketplaceAddr && String(p.marketplaceAuctionId || "") !== "" ? ` · Marketplace #${p.marketplaceAuctionId}` : "";
+    return `<option value="${i}">${_escapeOptionText((p.artTitle || "Piece " + (i+1)) + marketTag)}</option>`;
+  }).join("");
   if (sel)     sel.innerHTML    = opts;
   if (tezSel)  tezSel.innerHTML = opts;
   if (soldSel) soldSel.innerHTML = opts;
@@ -2567,7 +2570,8 @@ async function saveToHallOfFame() {
   // Determine which piece to save
   const hofPieceIdx  = parseInt(document.getElementById("hof-piece-select")?.value || "0") || 0;
   const hofPiece     = (Array.isArray(cfg.auctions) ? cfg.auctions[hofPieceIdx] : null) || {};
-  const contractAddr = hofPiece.contractAddr || cfg.contractAddr || "";
+  const isMarketplace = !!(hofPiece.marketplaceAddr && String(hofPiece.marketplaceAuctionId || "") !== "");
+  const contractAddr = isMarketplace ? hofPiece.marketplaceAddr : (hofPiece.contractAddr || cfg.contractAddr || "");
   const rpcUrl       = cfg.rpcUrl || document.getElementById("rpc-url")?.value?.trim() || "";
 
   if (!contractAddr) {
@@ -2586,29 +2590,38 @@ async function saveToHallOfFame() {
   statusEl.textContent = "Reading final state from contract…";
 
   try {
-    // Read auctionState() via raw JSON-RPC — no ethers needed
-    const payload = {
-      jsonrpc:"2.0", id:1, method:"eth_call",
-      params:[{ to:contractAddr, data:"0x7fb45099" },"latest"]
+    const callContract = async data => {
+      const rpcRes = await fetch(rpcUrl, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ jsonrpc:"2.0", id:1, method:"eth_call", params:[{ to:contractAddr, data },"latest"] })
+      });
+      const rpcData = await rpcRes.json();
+      if (rpcData.error) throw new Error(rpcData.error.message || "Ethereum RPC call failed.");
+      if (!rpcData.result || rpcData.result === "0x") throw new Error("Contract returned no auction data — check the marketplace contract and auction ID.");
+      return rpcData.result.slice(2);
     };
-    const rpcRes = await fetch(rpcUrl, {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
-    });
-    const rpcData = await rpcRes.json();
 
-    if (!rpcData.result || rpcData.result === "0x") {
-      throw new Error("Contract returned no data — is this the correct contract address?");
+    let settled, auctionEndTime, highestBidder, highestBidHex;
+    if (isMarketplace) {
+      // The reusable marketplace exposes auctions(id) and auctionState(id).
+      // These return static tuples; indexes match the marketplace studio.
+      const idWord = ethers.zeroPadValue(ethers.toBeHex(BigInt(hofPiece.marketplaceAuctionId)), 32).slice(2);
+      const auctionHex = await callContract(ethers.id("auctions(uint256)").slice(0, 10) + idWord);
+      await callContract(ethers.id("auctionState(uint256)").slice(0, 10) + idWord);
+      const word = index => auctionHex.slice(index * 64, (index + 1) * 64);
+      if (auctionHex.length < 26 * 64) throw new Error("Marketplace returned an unexpected auction record format.");
+      settled = BigInt("0x" + word(19)) === 1n;
+      auctionEndTime = Number(BigInt("0x" + word(23)));
+      highestBidder = "0x" + word(24).slice(-40);
+      highestBidHex = word(25);
+    } else {
+      // Legacy one-auction FlexAuction state: 12 static words.
+      const hex = await callContract("0x7fb45099");
+      settled = BigInt("0x" + hex.slice(2 * 64, 3 * 64)) === 1n;
+      auctionEndTime = Number(BigInt("0x" + hex.slice(3 * 64, 4 * 64)));
+      highestBidder = "0x" + hex.slice(5 * 64 + 24, 5 * 64 + 64);
+      highestBidHex = hex.slice(6 * 64, 7 * 64);
     }
-
-    // Decode FlexAuction auctionState() — 12 x 32-byte words:
-    // [0] deposited, [1] live, [2] settled, [3] endTime, [4] timeRemaining,
-    // [5] highestBidder, [6] highestBid, [7] minNextBid, [8] mode, [9] isOpen,
-    // [10] buyNowPrice, [11] buyNowAvailable
-    const hex           = rpcData.result.slice(2);
-    const settled       = parseInt(hex.slice(2 * 64, 3 * 64), 16) === 1;
-    const auctionEndTime = Number(BigInt("0x" + hex.slice(3 * 64, 4 * 64)));
-    const highestBidder = "0x" + hex.slice(5 * 64 + 24, 5 * 64 + 64);  // word 5, last 20 bytes
-    const highestBidHex = hex.slice(6 * 64, 7 * 64);
     // Use BigInt for the bid amount — parseInt loses precision above ~0.009 ETH
     const highestBidWei = BigInt("0x" + highestBidHex);
     const winningBid    = Number(highestBidWei) / 1e18;
@@ -2631,9 +2644,8 @@ async function saveToHallOfFame() {
 
     // Find the configured piece first so the marketplace auction uses the same
     // stable ID as collector_messages and the auction page.
-    const matchingPiece = (Array.isArray(cfg.auctions) ? cfg.auctions : [])
-      .find(p => p.contractAddr?.toLowerCase() === contractAddr.toLowerCase()
-        || p.marketplaceAddr?.toLowerCase() === contractAddr.toLowerCase()) || {};
+    const matchingPiece = isMarketplace ? hofPiece : ((Array.isArray(cfg.auctions) ? cfg.auctions : [])
+      .find(p => p.contractAddr?.toLowerCase() === contractAddr.toLowerCase()) || hofPiece);
     const marketplaceAuctionId = matchingPiece.marketplaceAddr && matchingPiece.marketplaceAuctionId !== ""
       ? ("marketplace-" + matchingPiece.marketplaceAddr + "-" + matchingPiece.marketplaceAuctionId).toLowerCase()
       : "";
