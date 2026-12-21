@@ -2572,6 +2572,42 @@ async function _fetchUsdAtTime(chain, unixSeconds) {
 const SUPABASE_URL  = "https://haijshusgcbdexfueunr.supabase.co";
 const SUPABASE_ANON = "sb_publishable_nImf-_e3-CBB8tL_EQGBCw_m_VoHbVb";
 
+async function _marketplaceNftDescription(rpcUrl, nftAddress, tokenId) {
+  try {
+    const idWord = ethers.zeroPadValue(ethers.toBeHex(BigInt(tokenId)), 32).slice(2);
+    const response = await fetch(rpcUrl, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_call",params:[{to:nftAddress,data:"0xc87b56dd"+idWord},"latest"]})
+    });
+    const rpc = await response.json();
+    if (!rpc.result || rpc.result === "0x") return "";
+    const uri = ethers.AbiCoder.defaultAbiCoder().decode(["string"], rpc.result)[0];
+    let jsonText;
+    if (/^data:application\/json;base64,/i.test(uri)) {
+      const bytes = Uint8Array.from(atob(uri.split(",")[1]), c => c.charCodeAt(0));
+      jsonText = new TextDecoder().decode(bytes);
+    } else {
+      const url = uri.startsWith("ipfs://")
+        ? "https://ipfs.io/ipfs/" + uri.replace(/^ipfs:\/\/(?:ipfs\/)?/i, "")
+        : uri.startsWith("ar://") ? "https://arweave.net/" + uri.slice(5) : uri;
+      const metadataRes = await fetch(url);
+      if (!metadataRes.ok) return "";
+      const metadata = await metadataRes.json();
+      return String(metadata?.description || "").trim();
+    }
+    const metadata = JSON.parse(jsonText);
+    return String(metadata?.description || "").trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+function _descriptionHtml(value) {
+  const box = document.createElement("div");
+  box.textContent = String(value || "");
+  return box.innerHTML.replace(/\r?\n/g, "<br>");
+}
+
 async function saveToHallOfFame() {
   const btn      = document.getElementById("hof-btn");
   const statusEl = document.getElementById("hof-status");
@@ -2613,7 +2649,7 @@ async function saveToHallOfFame() {
       return rpcData.result.slice(2);
     };
 
-    let settled, auctionEndTime, highestBidder, highestBidHex;
+    let settled, auctionEndTime, highestBidder, highestBidHex, onChainDescription = "";
     if (isMarketplace) {
       // The reusable marketplace exposes auctions(id) and auctionState(id).
       // These return static tuples; indexes match the marketplace studio.
@@ -2626,6 +2662,9 @@ async function saveToHallOfFame() {
       auctionEndTime = Number(BigInt("0x" + word(23)));
       highestBidder = "0x" + word(24).slice(-40);
       highestBidHex = word(25);
+      const nftContract = "0x" + word(1).slice(-40);
+      const nftTokenId = BigInt("0x" + word(2));
+      onChainDescription = await _marketplaceNftDescription(rpcUrl, nftContract, nftTokenId);
     } else {
       // Legacy one-auction FlexAuction state: 12 static words.
       const hex = await callContract("0x7fb45099");
@@ -2659,7 +2698,7 @@ async function saveToHallOfFame() {
     const matchingPiece = isMarketplace ? hofPiece : ((Array.isArray(cfg.auctions) ? cfg.auctions : [])
       .find(p => p.contractAddr?.toLowerCase() === contractAddr.toLowerCase()) || hofPiece);
     const marketplaceAuctionId = matchingPiece.marketplaceAddr && matchingPiece.marketplaceAuctionId !== ""
-      ? ("marketplace-" + matchingPiece.marketplaceAddr + "-" + matchingPiece.marketplaceAuctionId).toLowerCase()
+      ? ("marketplace:" + matchingPiece.marketplaceAddr + ":" + matchingPiece.marketplaceAuctionId).toLowerCase()
       : "";
     const resultAuctionId = marketplaceAuctionId || contractAddr.toLowerCase();
 
@@ -2683,7 +2722,7 @@ async function saveToHallOfFame() {
       art_title:           matchingPiece.artTitle  || cfg.artTitle  || "",
       art_artist:          matchingPiece.artArtist || cfg.artArtist || "",
       art_image:           matchingPiece.artImage  || cfg.artImage  || "",
-      art_about:           matchingPiece.artAbout  || cfg.artAbout  || "",
+      art_about:           onChainDescription ? _descriptionHtml(onChainDescription) : (matchingPiece.artAbout || ""),
       art_year:            matchingPiece.artYear   || cfg.artYear   || "",
       art_medium:          matchingPiece.artMedium || cfg.artMedium || "",
       winner:              highestBidder.toLowerCase(),
@@ -3579,7 +3618,7 @@ async function setManualUsd() {
     if (!ethers.isAddress(marketplaceAddr) || !/^\d+$/.test(marketplaceId)) {
       statusEl.className = "hof-status err"; statusEl.textContent = "Enter a valid marketplace address and numeric auction ID."; return;
     }
-    auctionId = ("marketplace-" + marketplaceAddr + "-" + marketplaceId).toLowerCase();
+    auctionId = ("marketplace:" + marketplaceAddr + ":" + marketplaceId).toLowerCase();
   }
   if (!auctionId) {
     statusEl.className = "hof-status err"; statusEl.textContent = "Enter an auction ID or both marketplace fields."; return;

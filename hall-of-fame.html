@@ -571,9 +571,18 @@ function addrColor(a) {
 
 function messageAuctionIds(row) {
   const ids = [row?.auction_id];
-  // New reusable marketplace records use the same key as the auction chat.
+  // The active marketplace chat uses colon-separated keys. Older Hall of
+  // Fame rows may have the earlier hyphenated form, so try both spellings.
+  const rowId = String(row?.auction_id || "");
+  const match = /^marketplace[:-](0x[a-f0-9]{40})[:-](\d+)$/i.exec(rowId);
+  const address = row?.marketplace_addr || row?.contract_addr || match?.[1] || "";
+  const auctionNo = row?.marketplace_auction_id ?? match?.[2] ?? "";
+  if (address && auctionNo !== "") {
+    ids.push(`marketplace:${address}:${auctionNo}`);
+    ids.push(`marketplace-${address}-${auctionNo}`);
+  }
   if (row?.marketplace_addr && row?.marketplace_auction_id !== undefined && row.marketplace_auction_id !== null && row.marketplace_auction_id !== "") {
-    ids.push(`marketplace-${row.marketplace_addr}-${row.marketplace_auction_id}`);
+    ids.push(`marketplace:${row.marketplace_addr}:${row.marketplace_auction_id}`);
   }
   return [...new Set(ids.map(v => String(v || "").trim().toLowerCase()).filter(Boolean))];
 }
