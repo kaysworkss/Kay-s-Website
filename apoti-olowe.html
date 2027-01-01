@@ -3106,7 +3106,7 @@ imgGrey.src = SRC_GREY;
   <!-- AUCTION AND BID REQUIREMENTS -->
   <section class="ao-section reveal" id="tokens">
     <p class="ao-section-label">Auction &amp; bid requirements</p>
-    <p class="token-intro">The tokens are your way into <em>Àpótí Ọlọ́wẹ̀</em>: a small claim in the world being built, access to the live chapter auctions, and a place inside the story as it unfolds. Each tier carries a different relationship to the project. See the privileges below before you choose how you want to enter.</p>
+    <p class="token-intro">The tokens are your way into <em>Àpótí Ọlọ́wẹ̀</em>: a small claim in the world being built, extra privileges, and a place inside the story as it unfolds. Each tier carries a different relationship to the project. The auctions are now open to everyone, with or without a token.</p>
     <p class="ao-token-prompt">Token privileges</p>
     <div class="token-grid">
       <div class="token-card token-wood">
@@ -3229,7 +3229,7 @@ imgGrey.src = SRC_GREY;
               <div class="cg-step-content">
                 <p class="cg-step-title">Participate in chapter auctions</p>
                 <p class="cg-step-body">
-                  With your wallet funded and your Entry Token held, you're eligible to <strong>bid on the artwork auctions</strong> that accompany each of the seven chapters. Head to the auction page, connect your wallet, and place a bid. The highest bidder at closing time wins the piece and receives a Gold Token airdropped to their wallet, with access to exclusive end-of-series rewards.
+                  With your wallet funded, you can <strong>bid on the artwork auctions</strong> that accompany each of the seven chapters. Head to the auction page, connect your wallet, and place a bid. The highest bidder at closing time wins the piece and receives a Gold Token airdropped to their wallet, with access to exclusive end-of-series rewards.
                 </p>
               </div>
             </div>
@@ -3244,11 +3244,12 @@ imgGrey.src = SRC_GREY;
       <p class="precursor-title">Entry Token Access</p>
       <div class="precursor-phases">
         <div class="precursor-phase" id="phase-public">
-          <div class="phase-status">
+          <div class="phase-status" style="display:none;">
             <span class="status-live" id="public-live" style="display:none;">✦ Mint is Live ✦</span>
             <span id="public-countdown"></span>
           </div>
-          <a href="/claim-token" class="btn-claim-match">Entry Token Claim Page</a>
+          <button type="button" disabled style="padding:0.8rem 1.4rem;border:1px solid #777;border-radius:4px;background:#555;color:#ddd;opacity:0.65;font-family:Cinzel,serif;letter-spacing:0.12em;text-transform:uppercase;">Claim closed</button>
+          <p style="margin-top:0.8rem;">The auctions are now open to everyone.</p>
         </div>
       </div>
     </div>
@@ -3561,6 +3562,15 @@ imgGrey.src = SRC_GREY;
             <button type="button" data-script-share="whatsapp">Send on WhatsApp</button>
           </div>
         </div>
+        <div class="sm-share-wrap">
+          <button class="sm-icon-btn" id="scriptDisplay" type="button" aria-label="Reading settings" aria-expanded="false" aria-controls="scriptDisplayMenu">Aa</button>
+          <div class="sm-share-menu" id="scriptDisplayMenu" hidden>
+            <button type="button" data-size="s">Small text</button>
+            <button type="button" data-size="m">Medium text</button>
+            <button type="button" data-size="l">Large text</button>
+            <button type="button" id="scriptLight" aria-pressed="false">Light mode</button>
+          </div>
+        </div>
         <button class="sm-icon-btn" id="scriptFullscreen" type="button" aria-label="Toggle full screen" title="Full screen" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 6V1.5H6M10 1.5h4.5V6M14.5 10v4.5H10M6 14.5H1.5V10"/></svg></button>
         <button class="sm-icon-btn" id="scriptModalClose" type="button" aria-label="Close script">&times;</button>
       </div>
@@ -3592,6 +3602,7 @@ imgGrey.src = SRC_GREY;
     <a href="/puzzle" style="margin-right:1.5rem">&#9632; Play the Puzzle</a>
     <a href="/index">&#8592; Back to Kaysworks</a>
   </div>
+  <p style="width:100%;text-align:center;font-size:0.8rem;opacity:0.7">© <span class="kw-year">2027</span> Kay's Works · All rights reserved</p>
 </footer>
 
 <script>
@@ -6820,7 +6831,7 @@ window.aoMountChapterComments=function(chapter,reader){
     clearTimeout(readerUiTimer);
     readerUiTimer = setTimeout(function() {
       readerUiTimer = null;
-      if (chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) { setReaderUI(false); showReaderHint(); }
+      if (chapterMenu.hidden && (!shareMenu || shareMenu.hidden) && document.getElementById('scriptDisplayMenu').hidden) { setReaderUI(false); showReaderHint(); }
     }, 2600);
   }
 
@@ -6869,6 +6880,7 @@ window.aoMountChapterComments=function(chapter,reader){
     chapterToggle.setAttribute('aria-expanded', 'false');
     if (shareMenu) shareMenu.hidden = true;
     if (shareBtn) shareBtn.setAttribute('aria-expanded', 'false');
+    if (window.kwCloseDisplay) window.kwCloseDisplay();
   }
 
   function setReaderUI(on) {
@@ -6892,7 +6904,7 @@ window.aoMountChapterComments=function(chapter,reader){
     if (event.target.closest('a, button, input, textarea, select, label, summary, [contenteditable="true"], #chapterComments')) return;
     var picked = window.getSelection ? String(window.getSelection()) : '';
     if (picked.length > 0) return;
-    if (!chapterMenu.hidden || (shareMenu && !shareMenu.hidden)) { closeReaderMenus(); return; }
+    if (!chapterMenu.hidden || (shareMenu && !shareMenu.hidden) || !document.getElementById('scriptDisplayMenu').hidden) { closeReaderMenus(); return; }
     setReaderUI(!readerUiOn);
   });
 
@@ -6901,7 +6913,7 @@ window.aoMountChapterComments=function(chapter,reader){
     var top = body.scrollTop;
     if (top < readerAnchorTop) readerAnchorTop = top;
     var hideAfter = readerUiTimer ? 12 : 80; // while the opening flash is showing, the first scroll hides it
-    if (top - readerAnchorTop > hideAfter && chapterMenu.hidden && (!shareMenu || shareMenu.hidden)) setReaderUI(false);
+    if (top - readerAnchorTop > hideAfter && chapterMenu.hidden && (!shareMenu || shareMenu.hidden) && document.getElementById('scriptDisplayMenu').hidden) setReaderUI(false);
   }, { passive: true });
 
   modal.addEventListener('keydown', function(event) {
@@ -7301,6 +7313,39 @@ window.aoMountChapterComments=function(chapter,reader){
     });
     observer.observe(card);
   });
+})();
+</script>
+<script>document.querySelectorAll('.kw-year').forEach(function(e){e.textContent=new Date().getFullYear()});</script>
+<style>
+.sm-reader-actions .sm-share-wrap { display:flex; gap:0.45rem; }
+#scriptDisplayMenu button[aria-pressed="true"]::after { content:" ✓"; }
+#scriptModalPanel.sm-size-s #scriptModalBody > * { zoom:0.88; }
+#scriptModalPanel.sm-size-l #scriptModalBody > * { zoom:1.22; }
+#scriptModalPanel.sm-light { --text:#1a0c05; --text-soft:#2b1609; --text-muted:#442713; --divider:rgba(89,42,12,0.32); --surface:#fffaf0; --sand:#1a0c05; --ash:#351b0c; --gold:#7a5410; }
+#scriptModalPanel.sm-light, #scriptModalPanel.sm-light > div, #scriptModalPanel.sm-light #scriptModalBody { background:#fff8ec !important; color:#2b1609 !important; }
+#scriptModalPanel.sm-light .sm-share-menu, #scriptModalPanel.sm-light .sm-chapter-menu, #scriptModalPanel.sm-light .sm-reader-nav .sm-chapter-label { background:#fffaf0 !important; }
+#scriptModalPanel.sm-light .sm-reader-actions button, #scriptModalPanel.sm-light .sm-chapter-label { color:#442713; }
+</style>
+<script>
+(function(){
+  var panel=document.getElementById('scriptModalPanel'),btn=document.getElementById('scriptDisplay'),
+      menu=document.getElementById('scriptDisplayMenu'),light=document.getElementById('scriptLight'),size='m',isLight=false;
+  try{size=localStorage.getItem('aoSize')||'m';isLight=localStorage.getItem('aoLight')==='1';}catch(e){}
+  function apply(){
+    panel.classList.toggle('sm-size-s',size==='s');panel.classList.toggle('sm-size-l',size==='l');
+    panel.classList.toggle('sm-light',isLight);light.setAttribute('aria-pressed',isLight);
+    menu.querySelectorAll('[data-size]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.size===size);});
+    try{localStorage.setItem('aoSize',size);localStorage.setItem('aoLight',isLight?'1':'0');}catch(e){}
+  }
+  window.kwCloseDisplay=function(){menu.hidden=true;btn.setAttribute('aria-expanded','false');};
+  btn.addEventListener('click',function(){menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',!menu.hidden);});
+  menu.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.dataset.size)size=b.dataset.size;else isLight=!isLight;
+    apply();
+  });
+  document.addEventListener('click',function(e){if(!btn.parentNode.contains(e.target))window.kwCloseDisplay();});
+  apply();
 })();
 </script>
 </body>
